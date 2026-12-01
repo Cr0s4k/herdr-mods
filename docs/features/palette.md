@@ -20,7 +20,7 @@ What it adds:
   [Watch this branch's pull request](watchers.md) (not when Watchers is switched off), and
   [Clean up worktrees…](files-and-changes.md#clean-up-worktrees).
 - **Agent**: [Find conversation…](spaces.md#find-conversation), beside Herdr's own agent commands.
-- **Space**: a new space from `~/Projects`, hide this space for a while, hidden spaces, Focus
+- **Space**: a new space from `~/Projects` or a new project there, hide this space for a while, hidden spaces, Focus
   this space (or All spaces again), Tidy, [Suggest cleanup](spaces.md#suggest-cleanup) of every
   space or this one, the Needs you filter, and keyboard focus in the sidebar.
 - **Tab**, **Agent**, **App**: put the tab away, pin or unpin the focused agent, Feature toggles.

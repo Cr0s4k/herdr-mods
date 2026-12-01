@@ -1,12 +1,17 @@
 # Spaces and agents
 
-The sidebar **+** offers **New space** for the usual terminal, or **From a project…**
-to search the folders in `~/Projects`; **Change** beside the folder's name picks another
-folder, which Herdr remembers. Choose a project to create a local space with
-the default terminal on the left and **Changes + terminal** on the right. Both
-terminals start in the project folder, and focus stays in the left terminal.
+The sidebar **+** offers **New space** for the usual terminal, **From a project…**
+to search the folders in `~/Projects`, or **New project…** to start one there; **Change**
+beside the folder's name picks another folder, which Herdr remembers. Choose a project to
+create a local space with the default terminal on the left and **Changes + terminal** on the
+right. Both terminals start in the project folder, and focus stays in the left terminal.
 Use ↑/↓ and Enter to choose; Esc closes the picker. **Refresh projects** rereads the
 folder list. Reading the list requires Python 3, like the other local readers.
+
+**New project…** asks for a name, makes that folder in `~/Projects` (or the folder you picked),
+runs `git init` in it and opens it the same way. Untick **Start a Git repository** for a plain
+folder; the choice sticks. A name that is already taken leaves the folder alone and offers to
+open it instead. The [command palette](palette.md) has it too.
 
 The sidebar is one tree: agents appear under their space, with subtle connecting
 lines. Click a space to select it, or its chevron to expand or collapse its children

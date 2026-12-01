@@ -54,6 +54,7 @@ test("commands for the tab bar and sidebar are left out when they can't hear the
   setup({ tabBar: false, sidebar: false });
   assert.ok(!more().some(e => e.name.startsWith("tabs-show.") || e.name.startsWith("spaces-pin.")));
   assert.ok(titled("New space from a project…"));
+  assert.deepEqual(titled("New project…").args, { mod: "space-new", create: true });
 });
 
 test("Pipeline commands go through the tab bar, and Pipeline handles each of them", async () => {

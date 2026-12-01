@@ -237,7 +237,7 @@ export default class Spaces extends View {
         run("space.select", { id: item.w.id });
         this.cursor = null;
         break;
-      case "n": openOverlay({ mod: "space-new", kind: "popup", width: 300, height: 114 }); break;
+      case "n": openOverlay({ mod: "space-new", kind: "popup", width: 300, height: 166 }); break;
       case "t": this.tidy(); break;
       case "escape":
         if (shared("spaces.focus")) { setShared("spaces.focus", null); this.cursor = null; }
@@ -1151,7 +1151,7 @@ export default class Spaces extends View {
           .child(svg("mods/spaces-pin/tidy.svg").size(14))))
         .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
           .role("button").accessibility_label("Add a space").tooltip("Add a space")
-          .on_click(() => openOverlay({ mod: "space-new", kind: "popup", width: 300, height: 114 }))
+          .on_click(() => openOverlay({ mod: "space-new", kind: "popup", width: 300, height: 166 }))
           .child(svg("mods/workspace-chrome/plus.svg").size(14))))
       .child(v_flex().id("spaces-all-list").flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.

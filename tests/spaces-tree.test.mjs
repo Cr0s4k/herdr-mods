@@ -103,7 +103,7 @@ test("the sidebar plus opens the space choices without starting a terminal", () 
   const view = setup();
   click(view.render(), "space-new");
   assert.deepEqual(world.calls, []);
-  assert.deepEqual(world.opened, [{ mod: "space-new", kind: "popup", width: 300, height: 114 }]);
+  assert.deepEqual(world.opened, [{ mod: "space-new", kind: "popup", width: 300, height: 166 }]);
 });
 
 test("one tree places agents inside their owning space and focuses the exact pane", () => {

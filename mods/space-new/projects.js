@@ -7,3 +7,14 @@ export async function listProjects(root) {
   return JSON.parse(result.stdout).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }))
     .map(name => ({ name, folder: `${root}/${name}` }));
 }
+
+export async function makeProject(root, name, git) {
+  const folder = `${root}/${name}`;
+  const made = await exec("python3", ["-c", "import os, sys\nos.makedirs(sys.argv[1], exist_ok=True)\ntry: os.mkdir(os.path.join(sys.argv[1], sys.argv[2]))\nexcept FileExistsError: sys.exit(3)", root, name]);
+  if (made.code === 3) throw Object.assign(new Error(`${name} already exists there.`), { exists: folder });
+  if (made.code !== 0) throw new Error(`Could not make ${folder}. Check that you can write to ${root}, then try again.`);
+  if (!git) return folder;
+  const init = await exec("git", ["init", "-q", folder]);
+  if (init.code !== 0) throw Object.assign(new Error(`Made ${name}, but git init failed: ${(init.stderr || "").trim()}`), { exists: folder });
+  return folder;
+}

@@ -94,6 +94,7 @@ export function more() {
     else if (space) list.push({ ...command("Space", "Focus this space", "spaces.focus", "only sidebar filter"), do: () => setShared("spaces.focus", space.id) });
   }
   list.push(overlay("Space", "New space from a project…", "projects folder add workspace", { mod: "space-new", width: 460, height: 500, props: { projects: true } }));
+  list.push(overlay("Space", "New project…", "create make folder git init repository workspace space", { mod: "space-new", width: 460, height: 268, props: { create: true } }));
   const base = space && homeTab(space, panes());
   if (base) list.push({ ...command("Space", "Go to this space's Home", "tab.select", "home start overview list agents terminals", { id: base.id }),
     do: () => { run("tab.select", { id: base.id }); run("pane.focus", { pane: base.pane }); } });

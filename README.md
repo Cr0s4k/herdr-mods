@@ -136,7 +136,7 @@ the working notes agents follow in this repository; they are useful to people to
 | `skills/herdr-brief/` | tells agents how to post results, validation and open questions using `herdr-brief` |
 | `mods/spaces-pin/` | Unified Spaces and Agents tree, with pinned spaces, agent statuses and a Needs you filter |
 | `mods/spaces-pin/recent.py`, `recent.js` | The Recent row: reads a folder's Claude Code, Codex and OpenCode conversations and resumes one |
-| `mods/space-new/` | Space creation menu and searchable `~/Projects` picker, sharing the Changes + terminal layout |
+| `mods/space-new/` | Space creation menu, searchable `~/Projects` picker and New project dialog, sharing the Changes + terminal layout |
 | `mods/menu-pin/` | Herdr's right-click menu, cloned, with Hide, Pin / Unpin and Focus this space |
 | `mods/toggles/usage.js`, `herdr-usage` | The local usage log the mods write to (linked into each as `usage.js`) and the command that counts it |
 | `mods/toggles/` | Feature toggles popup, opened from the tab bar; it sizes itself to its rows (`mods/tabs-show/toggles.js` is a symlink) |
