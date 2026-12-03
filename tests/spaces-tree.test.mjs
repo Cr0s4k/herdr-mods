@@ -120,19 +120,19 @@ test("spaces show a color dot unless the layout's Space marks option asks for le
 
 test("helpers start as the Helpers option says, and a fold or unfold the person made is kept", () => {
   const view = setup();
-  world.layoutOptions = {};
+  world.layoutOptions = { helpers: "show" };
   world.terminals = [{ address: "child", parent: "one", state: "live", status: "working", program }];
   assert.ok(find(view.render(), "ag-child"));
   click(view.render(), "agent-fold-one");
   assert.equal(find(view.render(), "ag-child"), undefined);
-  world.layoutOptions = { helpers: "folded" };
+  world.layoutOptions = {};
   world.agents.push(agent("three", "app"));
   world.terminals.push({ address: "grandchild", parent: "three", state: "live", status: "working", program });
   assert.equal(find(view.render(), "ag-grandchild"), undefined);
   click(view.render(), "agent-fold-three");
   assert.ok(find(view.render(), "ag-grandchild"));
   const restored = new Spaces(); restored.init({}, cx);
-  world.layoutOptions = {};
+  world.layoutOptions = { helpers: "show" };
   const root = restored.render();
   assert.equal(find(root, "ag-child"), undefined);
   assert.ok(find(root, "ag-grandchild"));

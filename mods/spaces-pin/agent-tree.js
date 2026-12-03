@@ -116,7 +116,7 @@ export class AgentTree {
   }
 
   helpersOpen(address) {
-    return this.expanded.has(address) || (!this.folded.has(address) && layoutOptions().helpers !== "folded");
+    return this.expanded.has(address) || (!this.folded.has(address) && layoutOptions().helpers === "show");
   }
 
   toggle(address, cx) {
