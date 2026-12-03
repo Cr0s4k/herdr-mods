@@ -77,7 +77,7 @@ source = `const { View, div, svg, v_flex, h_flex, run, props, shared, setShared,
 globalThis.__pipelineReduce = reduce; globalThis.__pipelineForgettable = forgettable;
 const { default: PipelineClose, closeDetail } = await import("data:text/javascript," + encodeURIComponent(source));
 source = (await readFile(new URL("../mods/menu-pin/main.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
-source = "const { View, div, svg, v_flex, h_flex, run, props, shared, setShared, closeOverlay, openOverlay, theme, keys, terminals, spaces, panes } = globalThis.__spacesNative;\n" + source;
+source = "const { View, div, svg, v_flex, h_flex, run, props, shared, setShared, closeOverlay, openOverlay, theme, keys, window, terminals, spaces, panes } = globalThis.__spacesNative;\n" + source;
 const { default: Menu } = await import("data:text/javascript," + encodeURIComponent(source));
 globalThis.__spacesNative.Input = { new: element };
 globalThis.__spacesNative.InputState = { new: options => ({ text: options.value ?? "", handlers: {},
