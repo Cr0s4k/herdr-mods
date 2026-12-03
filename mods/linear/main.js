@@ -293,9 +293,10 @@ export default class Linear extends View {
     const t = theme();
     const visible = this.visible();
     this.selected = Math.min(this.selected, Math.max(0, visible.length - 1));
+    const bare = props()?.bare === true;
     const root = v_flex().id("linear").size_full().min_w(0).min_h(0).overflow_hidden().bg(t.background)
       .text_color(t.foreground).text_size(13).track_focus(this.handle)
-      .when(!this.embedded, el => el.rounded(10).border_1().border_color(t.border))
+      .when(!this.embedded && !bare, el => el.rounded(10).border_1().border_color(t.border))
       .on_key_down((event, cx) => {
         if (event.key === "escape" && (this.capture || this.detail || this.setup || this.pickingProject || this.draft || this.launchId || this.launchHistory)) { this.back(cx); cx.stop_propagation(); }
         else if (!this.typing && !this.capture && !this.detail && !this.setup && !this.pickingProject && !this.draft && !this.launchId && !this.launchHistory) {
@@ -311,7 +312,7 @@ export default class Linear extends View {
           cx.stop_propagation(); cx.notify();
         }
       })
-      .child(h_flex().h(42).px(12).gap(6).items_center().flex_none().border_b(1).border_color(t.border)
+      .child(h_flex().h(bare ? 32 : 42).px(12).gap(6).items_center().flex_none().border_b(1).border_color(t.border)
         .child(svg(`mods/${this.provider}/${this.provider}.svg`).size(15).text_color(t.muted))
         .child(div().font_semibold().flex_1().min_w(0).truncate().child(this.title))
         .child(Button.new("linear-connection").size(26).flex_none().rounded(6).text_color(t.muted)

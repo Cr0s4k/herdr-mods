@@ -271,12 +271,13 @@ export default class Show extends View {
     };
 
     const groups = this.groups(items);
+    const bare = props()?.bare === true;
     return v_flex().id("root").size_full().min_h(0).overflow_hidden().bg(t.background)
-      .when(!this.embedded, el => el.rounded(10).border_1().border_color(t.border))
+      .when(!this.embedded && !bare, el => el.rounded(10).border_1().border_color(t.border))
       .when(Boolean(this.embedded), el => el.track_focus(this.handle))
       .text_color(t.foreground).text_size(13)
       .on_size_change((size, cx) => { this.size = size; cx.notify(); })
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .when(!this.embedded, el => el.child(div().font_semibold().child("Show")))
         .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(title ?? ""))
         .child(div().min_w(0).truncate().text_size(11).text_color(t.muted).child(this.all ? "all spaces" : space?.name ?? ""))

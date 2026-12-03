@@ -195,11 +195,12 @@ export default class Loops extends View {
       : [this.completed ? "No loops here yet." : "No current loops.",
          history.length ? "Show history to see previous work." : "Use /goal in Codex, Claude or OpenCode, or /loop in Claude."];
 
+    const bare = props()?.bare === true;
     return v_flex().id("loops").size_full().min_h(0).overflow_hidden().bg(t.background)
-      .when(!this.embedded, el => el.rounded(10).border_1().border_color(t.border))
+      .when(!this.embedded && !bare, el => el.rounded(10).border_1().border_color(t.border))
       .when(Boolean(this.embedded), el => el.track_focus(this.handle))
       .text_color(t.foreground).text_size(13)
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .when(!this.embedded, el => el.child(div().flex_none().font_semibold().child("Loops")))
         .child(h_flex().gap(4).flex_none().children(Object.keys(TOGGLES).map((source) => {
           const name = TOGGLES[source][0];

@@ -125,8 +125,9 @@ export default class Skills extends View {
         .when(!folded, el => el.children(items.map(item => this.row(item, expanded.indexOf(item), t))));
     };
     const folder = this.context?.cwd, on = this.context?.on;
+    const bare = props()?.bare === true;
     return v_flex().id("skills").size_full().min_w(0).min_h(0).overflow_hidden().bg(t.background)
-      .when(!this.embedded, el => el.rounded(10).border_1().border_color(t.border))
+      .when(!this.embedded && !bare, el => el.rounded(10).border_1().border_color(t.border))
       .text_size(13).text_color(t.foreground).track_focus(this.handle)
       .on_key_down((event, cx) => {
         if (this.typing) return;
@@ -136,7 +137,7 @@ export default class Skills extends View {
         else return;
         cx.stop_propagation(); cx.notify();
       })
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(svg(ICON).size(15).text_color(t.muted))
         .child(div().font_semibold().flex_1().child("Skills"))
         .child(this.button("skills-refresh", this.loading ? "Reading…" : "Refresh", cx => { if (!this.loading) this.refresh(cx, true); })

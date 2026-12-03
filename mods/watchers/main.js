@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Button, Input, InputState } from "gpui-base";
-import { spaces, panes, focused, agents, exec, home, shared, theme, window } from "herdr";
+import { spaces, panes, focused, agents, exec, home, shared, theme, window, props } from "herdr";
 import { ITEMS, ERROR, UNTIL, active, bySpace, heading, origin, waitingFor, facts, ago, tellTarget } from "./watchers-model.js";
 import { syncWatchers } from "./watchers-tracker.js";
 import { moveToPaneButton, bindMoveCommand } from "./panel-actions.js";
@@ -140,11 +140,12 @@ export default class Watchers extends View {
     };
     const problem = this.problem || shared(ERROR);
 
+    const bare = props()?.bare === true;
     return v_flex().id("watchers").size_full().min_h(0).overflow_hidden().bg(t.background)
-      .when(!this.embedded, el => el.rounded(10).border_1().border_color(t.border))
+      .when(!this.embedded && !bare, el => el.rounded(10).border_1().border_color(t.border))
       .when(Boolean(this.embedded), el => el.track_focus(this.handle))
       .text_color(t.foreground).text_size(13)
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().min_w(0).truncate().font_semibold().child(this.embedded ? `${waiting.length} waiting` : "Watchers"))
         .when(!adding, el => el.child(button("watch-new", "New watcher", cx => { this.adding = true; cx.notify(); })))
         .when(!this.embedded, el => el.child(moveToPaneButton("watchers", {}, t))))

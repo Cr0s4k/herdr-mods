@@ -24,11 +24,12 @@ export default class Brief extends View {
     const section = (id, label, lines, color = t.foreground) => !lines?.length ? null
       : v_flex().min_w(0).gap(6).child(div().font_medium().text_size(12).text_color(color).child(label))
         .children(lines.map((line, i) => TextView.markdown(`${id}-${i}`, line).text_size(13).line_height(1.5).selectable(true)));
+    const bare = props()?.bare === true;
     return v_flex().id("brief").size_full().min_h(0).overflow_hidden().bg(t.background)
-      .when(!this.embedded, el => el.rounded(10).border_1().border_color(t.border))
+      .when(!this.embedded && !bare, el => el.rounded(10).border_1().border_color(t.border))
       .when(Boolean(this.embedded), el => el.track_focus(this.handle))
       .text_size(13).line_height(1.5).text_color(t.foreground)
-      .child(h_flex().px(14).h(42).flex_none().gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().px(14).h(bare ? 32 : 42).flex_none().gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().font_semibold().child("Since you left"))
         .when(!this.embedded, el => el.child(moveToPaneButton("brief", {}, t))))
       .child(v_flex().px(14).py(12).gap(9).flex_none()
