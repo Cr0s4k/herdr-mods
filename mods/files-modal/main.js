@@ -61,6 +61,7 @@ function location() {
   return { cwd: pane?.cwd || f?.cwd || fallback || space?.folder, on, space: space?.id };
 }
 const key = () => JSON.stringify(location());
+const under = (root, path) => `${root.endsWith("/") ? root : root + "/"}${path}`;
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
 const PER_FOLDER = 500, TOTAL = 5000;
 const lineHeight = (size) => size * 1.6;
@@ -83,7 +84,7 @@ async function directory(path, on) {
     const result = JSON.parse(r.stdout || "[]");
     return Array.isArray(result) ? result : [result];
   };
-  if (!on && window()?.platform === "windows") return windowsDirectory();
+  if (!on && window()?.platform === "windows" && !settings()?.wsl) return windowsDirectory();
   const script = 'n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; name=${p##*/}; [ "$name" = .git ] && continue; if [ -d "$p" ]; then kind=d; else kind=f; fi; printf "%s\\0%s\\0" "$kind" "$name"; n=$((n+1)); [ "$n" -gt 500 ] && break; done; test -d "$1"';
   let r;
   try { r = await exec("sh", ["-c", script, "files", path], { on }); }
@@ -148,7 +149,7 @@ export default class Files extends View {
 
   async loadFolder(path, context) {
     const { on, cwd: root } = context;
-    const entries = await directory(path ? `${root}/${path}` : root, on);
+    const entries = await directory(path ? under(root, path) : root, on);
     if (!this.current(context) || (path && !this.folders.has(path))) return;
     const used = [...this.entries.entries()].filter(([p]) => p !== path).reduce((n, [, e]) => n + e.length, 0);
     this.entries.set(path, entries.slice(0, Math.max(0, Math.min(PER_FOLDER, TOTAL - used))).sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
@@ -214,7 +215,7 @@ export default class Files extends View {
           if (request.urgent && request.after > started) context.catchUp = true;
           if (status?.code === 0) for (const entry of status.stdout.split("\0").filter(Boolean).slice(0, TOTAL)) {
             const xy = entry.slice(0, 2);
-            marks[`${root}/${entry.slice(3)}`] = xy === "??" || xy.includes("A") ? "A" : xy.includes("U") ? "U" : xy.includes("D") ? "D" : "M";
+            marks[under(root, entry.slice(3))] = xy === "??" || xy.includes("A") ? "A" : xy.includes("U") ? "U" : xy.includes("D") ? "D" : "M";
           }
         } else {
           context.watchAt = Date.now();
@@ -297,7 +298,7 @@ export default class Files extends View {
     }
     cx.spawn(async cx => {
       try {
-        const text = await readTextFile(`${root}/${path}`, { on });
+        const text = await readTextFile(under(root, path), { on });
         if (this.index !== index) return;
         if (text === null) { this.fileError = "This file is no longer available"; return; }
         if (text.includes("\0")) { this.fileError = "Binary file · no text preview"; return; }
@@ -350,7 +351,7 @@ export default class Files extends View {
   renderViewer() {
     const t = theme(), p = props(), path = this.files[this.index], font = settings();
     if (!path) return div().size_full().bg(t.background);
-    const parts = path.split("/"), name = parts.pop(), mark = p.marks?.[`${p.root}/${path}`];
+    const parts = path.split("/"), name = parts.pop(), mark = p.marks?.[under(p.root, path)];
     const step = (d, cx) => this.show(this.index + d, cx);
     return v_flex().id("files-viewer").size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13).track_focus(this.handle)
       .on_key_down((e, cx) => {
@@ -389,7 +390,7 @@ export default class Files extends View {
     if (out.length >= TOTAL || depth > 40) return out;
     for (const entry of this.entries.get(prefix) ?? []) {
       if (out.length >= TOTAL) break;
-      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[`${this.root}/${path}`];
+      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[under(this.root, path)];
       out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.view(path))
         .child(entry.dir ? svg(`mods/files-modal/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.muted) : div().w(12).flex_none())
@@ -410,11 +411,12 @@ export default class Files extends View {
     if (key() !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
     const t = theme();
+    const bare = props()?.bare === true;
     return v_flex().id("files").size_full().min_h(0).overflow_hidden().bg(t.background)
-      .when(!this.embedded, el => el.rounded(10).border_1().border_color(t.border))
+      .when(!this.embedded && !bare, el => el.rounded(10).border_1().border_color(t.border))
       .when(Boolean(this.embedded), el => el.track_focus(this.handle))
       .text_color(t.foreground).text_size(13)
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .when(!this.embedded, el => el.child(div().font_semibold().child("Files")))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.muted).child(this.root?.split(/[\\/]/).pop() ?? ""))
         .child(Button.new("files-find").size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.muted)

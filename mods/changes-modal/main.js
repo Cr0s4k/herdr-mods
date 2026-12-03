@@ -816,13 +816,14 @@ export default class Changes extends View {
     const t = theme(), add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);
     const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading);
     const noted = this.root ? counts(shared(NOTES), this.root, this.on ?? null, "") : {};
+    const bare = props()?.bare === true;
     return v_flex().id("changes").size_full().min_h(0).overflow_hidden().bg(t.background)
-      .when(!this.embedded, el => el.rounded(10).border_1().border_color(t.border))
+      .when(!this.embedded && !bare, el => el.rounded(10).border_1().border_color(t.border))
       .text_color(t.foreground).text_size(13).track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape" && this.typing) { this.typing = false; this.handle.focus(); cx.stop_propagation(); cx.notify(); }
       })
-      .child(h_flex().h(this.embedded ? 38 : 42).flex_none().px(this.embedded ? 8 : 14).gap(4).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(this.embedded ? 38 : bare ? 32 : 42).flex_none().px(this.embedded ? 8 : 14).gap(4).items_center().border_b(1).border_color(t.border)
         .when(!this.embedded, el => el.child(div().font_semibold().mr(6).child("Git")))
         .child(this.tabButton("changes", "Changes", this.files.length, t))
         .child(this.tabButton("history", "History", null, t))
