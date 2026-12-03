@@ -281,6 +281,22 @@
   },
   "id": "root",
   "options": {
+    "helpers": {
+      "choices": [
+        {
+          "label": "Show",
+          "value": "show"
+        },
+        {
+          "label": "Folded",
+          "value": "folded"
+        }
+      ],
+      "default": "show",
+      "description": "How an agent's helpers start in the agents list. Your own folds are kept.",
+      "kind": "choice",
+      "label": "Helpers"
+    },
     "pane_gaps": {
       "choices": [
         {
@@ -432,6 +448,22 @@
           }
         }
       }
+    },
+    "sidebar_button": {
+      "choices": [
+        {
+          "label": "Fold to rail",
+          "value": "rail"
+        },
+        {
+          "label": "Hide",
+          "value": "hide"
+        }
+      ],
+      "default": "rail",
+      "description": "What clicking the sidebar button does.",
+      "kind": "choice",
+      "label": "Sidebar button"
     },
     "space_marks": {
       "choices": [

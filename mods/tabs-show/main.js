@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, Button, ScrollHandle } from "gpui-base";
-import { spaces, panes, focused, run, openOverlay, theme, window, shared, layout, settings, nextCommand, checking } from "herdr";
+import { spaces, panes, focused, run, openOverlay, theme, window, shared, setShared, layout, layoutOptions, settings, nextCommand, checking } from "herdr";
 import { track } from "./usage.js";
 import { ReviewPanes } from "./review.js";
 import { GitHubRepo, repositoryContext } from "./github.js";
@@ -148,6 +148,25 @@ export default class Tabs extends View {
 
   // The side panel is remembered per space: switching shows that space's choice
   // (closed if it never had one), and opening or closing it records it.
+  // A hidden sidebar leaves the sheet at the window's edge, so its margin shows; switching Sidebar button moves a
+  // rail to hidden or a hidden sidebar to the rail.
+  syncSidebar(root, sidebar) {
+    const margin = find(root, "sheet-left-margin");
+    if (margin && Boolean(margin.hidden) === Boolean(sidebar?.hidden)) run(sidebar?.hidden ? "layout.show" : "layout.hide", { id: "sheet-left-margin" });
+    const mode = layoutOptions().sidebar_button === "hide" ? "hide" : "rail", previous = this.sidebarMode;
+    this.sidebarMode = mode;
+    if (!sidebar || previous === undefined || previous === mode) return;
+    if (mode === "hide" && !sidebar.hidden && (sidebar.size?.px ?? 268) < 160) {
+      setShared("sidebar.collapsed", false);
+      run("layout.resize", { id: "sidebar", px: shared("sidebar.width") ?? 268 });
+      run("layout.hide", { id: "sidebar" });
+    } else if (mode === "rail" && sidebar.hidden) {
+      setShared("sidebar.collapsed", true);
+      run("layout.resize", { id: "sidebar", px: window()?.platform === "macos" ? 76 : 44 });
+      run("layout.show", { id: "sidebar" });
+    }
+  }
+
   syncPanel(space, panel, body, enabled) {
     if (!space || !panel) return;
     const now = panel.hidden ? null : body?.active ?? null;
@@ -220,6 +239,11 @@ export default class Tabs extends View {
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
+    this.syncSidebar(root, sidebar);
+    const showSidebar = () => {
+      if ((sidebar?.size?.px ?? 268) < 160) run("layout.resize", { id: "sidebar", px: shared("sidebar.width") ?? 268 });
+      run("layout.show", { id: "sidebar" });
+    };
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const loopsOn = shared("features")?.loops !== false;
     const skillsOn = shared("features")?.skills !== false;
@@ -279,6 +303,8 @@ export default class Tabs extends View {
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
+      .when(Boolean(sidebar?.hidden), el => el.child(button("show-sidebar", svg("mods/workspace-chrome-minimal/sidebar.svg").size(15), showSidebar)
+        .tooltip("Show sidebar").accessibility_label("Show sidebar")))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))

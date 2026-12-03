@@ -50,7 +50,7 @@ source = "const { exec } = globalThis.__spacesNative;\n" + source;
 Object.assign(globalThis.__spacesNative, await import("data:text/javascript," + encodeURIComponent(source)));
 source = (await readFile(new URL("../mods/spaces-pin/agent-tree.js", import.meta.url), "utf8"))
   .replace(/^import .*;\n/gm, "");
-source = "const { div, image, svg, h_flex, v_flex, agents, terminals, focused, run, setAgentOrder, spin } = globalThis.__spacesNative;\n" + source;
+source = "const { div, image, svg, h_flex, v_flex, agents, terminals, focused, run, setAgentOrder, layoutOptions, spin } = globalThis.__spacesNative;\n" + source;
 const { AgentTree, branch } = await import("data:text/javascript," + encodeURIComponent(source));
 Object.assign(globalThis.__spacesNative, { AgentTree, branch });
 const { STORE, LIVE, spaceKey } = await import("../mods/pipeline/pipeline-model.js");
@@ -93,7 +93,7 @@ const agent = (id, sp, status = "idle", extra = {}) => ({ address: id, pane: `${
 function setup() {
   preferences.clear(); sharedState.clear();
   Object.assign(world, { spaces: [space("app", true), space("other")], panes: [], agents: [agent("one", "app", "working"), agent("two", "other")],
-    terminals: [], calls: [], order: [], width: 268, menu: null, closed: [], opened: [], layoutOptions: { space_marks: "letter" } });
+    terminals: [], calls: [], order: [], width: 268, menu: null, closed: [], opened: [], layoutOptions: { space_marks: "letter", helpers: "folded" } });
   const view = new Spaces(); view.init({}, cx); return view;
 }
 function find(el, id) { return el?.styles?.id?.[0] === id ? el : (el?.nodes ?? []).map(n => find(n, id)).find(Boolean); }
@@ -116,6 +116,26 @@ test("spaces show a color dot unless the layout's Space marks option asks for le
   world.layoutOptions = { space_marks: "letter" };
   assert.equal(text(mark()), "A");
   assert.deepEqual(mark().styles.bg, ["#22a99a"]);
+});
+
+test("helpers start as the Helpers option says, and a fold or unfold the person made is kept", () => {
+  const view = setup();
+  world.layoutOptions = {};
+  world.terminals = [{ address: "child", parent: "one", state: "live", status: "working", program }];
+  assert.ok(find(view.render(), "ag-child"));
+  click(view.render(), "agent-fold-one");
+  assert.equal(find(view.render(), "ag-child"), undefined);
+  world.layoutOptions = { helpers: "folded" };
+  world.agents.push(agent("three", "app"));
+  world.terminals.push({ address: "grandchild", parent: "three", state: "live", status: "working", program });
+  assert.equal(find(view.render(), "ag-grandchild"), undefined);
+  click(view.render(), "agent-fold-three");
+  assert.ok(find(view.render(), "ag-grandchild"));
+  const restored = new Spaces(); restored.init({}, cx);
+  world.layoutOptions = {};
+  const root = restored.render();
+  assert.equal(find(root, "ag-child"), undefined);
+  assert.ok(find(root, "ag-grandchild"));
 });
 
 test("one tree places agents inside their owning space and focuses the exact pane", () => {

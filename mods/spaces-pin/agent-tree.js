@@ -1,6 +1,6 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, terminals, focused, run, setAgentOrder } from "herdr";
+import { agents, terminals, focused, run, setAgentOrder, layoutOptions } from "herdr";
 import { spin } from "./ui.js";
 
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
@@ -23,6 +23,7 @@ export function branch(content, last, t, id) {
 export class AgentTree {
   constructor() {
     this.expanded = new Set(JSON.parse(localStorage.getItem("agents.expanded") ?? "[]"));
+    this.folded = new Set(JSON.parse(localStorage.getItem("agents.folded") ?? "[]"));
     this.hovered = null;
   }
 
@@ -114,9 +115,16 @@ export class AgentTree {
       .when(status !== "idle", el => el.bg(color));
   }
 
+  helpersOpen(address) {
+    return this.expanded.has(address) || (!this.folded.has(address) && layoutOptions().helpers !== "folded");
+  }
+
   toggle(address, cx) {
-    this.expanded.has(address) ? this.expanded.delete(address) : this.expanded.add(address);
+    const open = this.helpersOpen(address);
+    (open ? this.expanded : this.folded).delete(address);
+    (open ? this.folded : this.expanded).add(address);
     localStorage.setItem("agents.expanded", JSON.stringify([...this.expanded]));
+    localStorage.setItem("agents.folded", JSON.stringify([...this.folded]));
     cx.notify();
   }
 
@@ -125,9 +133,9 @@ export class AgentTree {
     const visited = new Set(seen);
     visited.add(a.address);
     const kids = (this.children.get(a.address) ?? []).filter(k => !visited.has(k.address) && (!attention || this.needs(k)));
-    // Subagents default to folded. A filter reveals matches without changing
+    // Subagents start as Settings > Look > Helpers says. A filter reveals matches without changing
     // the user's saved expansion choices.
-    const open = attention || this.expanded.has(a.address);
+    const open = attention || this.helpersOpen(a.address);
     const state = this.states(a).reduce((best, s) => (RANK[s] > (RANK[best] ?? 0) ? s : best), null);
     const name = sub ? a.name || a.template || a.program?.name || a.address : this.labels.get(a.address);
     const on = sub ? a.address === this.shown : a.focused;

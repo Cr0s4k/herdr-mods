@@ -114,7 +114,7 @@ Object.assign(globalThis.__reviewNative, {
   ScrollHandle: { new: () => ({ scroll_to_item() {} }) },
   GitHubRepo: class { constructor() { this.opening = false; } }, repositoryContext: () => ({ cwd: null }),
   shared: key => preferences.get(key),
-  layout: () => world.layout,
+  layout: () => world.layout, layoutOptions: () => world.layoutOptions ?? {},
   window: () => ({ platform: "macos" }), settings: () => ({ zoom: 1 }),
   theme: () => new Proxy({}, { get: (_, key) => key }),
   BriefTracker: class { start() {} observe() {} },
@@ -129,7 +129,7 @@ source = (await readFile(new URL("../mods/tabs-show/ui.js", import.meta.url), "u
 source = "const { exec } = globalThis.__reviewNative;\n" + source;
 Object.assign(globalThis.__reviewNative, await import("data:text/javascript," + encodeURIComponent(source)));
 source = (await readFile(new URL("../mods/tabs-show/main.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
-source = "const { View, div, svg, image, h_flex, Button, ScrollHandle, spaces, panes, focused, run, theme, window, shared, layout, settings, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
+source = "const { View, div, svg, image, h_flex, Button, ScrollHandle, spaces, panes, focused, run, theme, window, shared, setShared, layout, layoutOptions, settings, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
 const { default: Tabs } = await import("data:text/javascript," + encodeURIComponent(source));
 function setupTabs() {
   setup();
@@ -142,6 +142,39 @@ function find(el, id) {
   return el?.styles?.id?.[0] === id ? el : (el?.nodes ?? []).map(child => find(child, id)).find(Boolean);
 }
 function text(el) { return typeof el === "string" ? el : (el?.nodes ?? []).map(text).join(" "); }
+
+test("a hidden sidebar shows the sheet's left margin and a tab bar button that brings it back at full width", () => {
+  const tabs = setupTabs();
+  world.layout.children.push({ id: "sidebar", hidden: true, size: { px: 76 } }, { id: "sheet-left-margin", hidden: true });
+  preferences.set("sidebar.width", 300);
+  const root = tabs.render();
+  assert.deepEqual(world.calls.filter(([name]) => name.startsWith("layout.")), [["layout.show", { id: "sheet-left-margin" }]]);
+  world.calls = [];
+  find(root, "show-sidebar").handlers.click({}, cx);
+  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 300 }], ["layout.show", { id: "sidebar" }]]);
+  world.layout.children[1].hidden = false; world.layout.children[1].size.px = 300; world.layout.children[2].hidden = false;
+  world.calls = [];
+  const shown = tabs.render();
+  assert.equal(find(shown, "show-sidebar"), undefined);
+  assert.deepEqual(world.calls.filter(([name]) => name.startsWith("layout.")), [["layout.hide", { id: "sheet-left-margin" }]]);
+});
+
+test("switching Sidebar button hides a sidebar on the rail, and puts a hidden one back as the rail", () => {
+  const tabs = setupTabs();
+  world.layout.children.push({ id: "sidebar", size: { px: 76 } });
+  preferences.set("sidebar.width", 300);
+  tabs.render();
+  world.layoutOptions = { sidebar_button: "hide" };
+  world.calls = [];
+  tabs.render();
+  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 300 }], ["layout.hide", { id: "sidebar" }]]);
+  world.layout.children[1] = { id: "sidebar", hidden: true, size: { px: 300 } };
+  world.layoutOptions = { sidebar_button: "rail" };
+  world.calls = [];
+  tabs.render();
+  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 76 }], ["layout.show", { id: "sidebar" }]]);
+  world.layoutOptions = {};
+});
 
 test("Files, Changes, Show, Loops, Brief, Skills, Watchers and Tasks toggle side panels without creating panes", () => {
   const tabs = setupTabs(), root = tabs.render();
