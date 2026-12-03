@@ -6,7 +6,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, nextCommand, readTextFile, appHome, knownAgents, terminals } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, layoutOptions, nextCommand, readTextFile, appHome, knownAgents, terminals } from "herdr";
 import { track } from "./usage.js";
 import { AgentTree, branch } from "./agent-tree.js";
 import { hiddenSpaces, expireSpaces } from "./hide-state.js";
@@ -95,6 +95,15 @@ const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b
 const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
 function spaceAvatar(name) {
   return EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?");
+}
+function spaceMark(name, color, t) {
+  if (layoutOptions().space_marks === "letter") {
+    const fill = color.startsWith("#") ? color : MARK[color] ?? t[color];
+    return h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(11).font_bold().text_color(ink(fill)).child(spaceAvatar(name));
+  }
+  const emoji = EMOJI.exec(name)?.[0];
+  return h_flex().size(18).flex_none().items_center().justify_center()
+    .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(color.startsWith("#") ? color : t[color] ?? t.ansi6));
 }
 
 // A space speaks up only when something in it needs you.
@@ -913,7 +922,6 @@ export default class Spaces extends View {
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -978,7 +986,7 @@ export default class Spaces extends View {
               })
               .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11))))
           .when(Boolean(tree), el => el.child(svg("mods/workspace-chrome/branch.svg").size(14).flex_none().text_color(t.muted)))
-          .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(11).font_bold().text_color(ink(fill)).child(spaceAvatar(name))))
+          .when(!tree, el => el.child(spaceMark(name, color, t)))
           .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(name))
           .when(Boolean(g), el => el.child(this.gitTail(g, tree, name, t).flex_none().max_w(65)))
           .when(this.hovered === w.id, el => el.child(div().id(`space-focus-${w.id}`).size(24).flex_none().flex().items_center().justify_center()
@@ -1052,7 +1060,6 @@ export default class Spaces extends View {
     const agent = a => this.agents.agent(a, t, false, false, new Set(), { prefix: "focus-", compact: collapsed, ring: this.navigable(`agent:${a.address}`, { kind: "agent", a, parent: null }) });
     const elsewhere = this.agents.summary(sp.filter(other => other.id !== s.id).map(other => other.id)).blocked;
     const color = (shared("space.colors") ?? {})[s.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : MARK[color] ?? t[color];
     return v_flex().id("spaces-focus-view").absolute().inset_0().min_h(0).bg(t.chrome).text_size(13)
       .child(h_flex().id("spaces-unfocus").h(35).px(collapsed ? 8 : 16).gap(6).flex_none().items_center()
         .cursor_pointer().text_color(t.muted).hover(el => el.bg(t.hover).text_color(t.foreground))
@@ -1068,7 +1075,7 @@ export default class Spaces extends View {
         .tooltip(`${name}${s.machine ? ` · ${s.machine}` : ""} · Click to show this space`)
         .on_click(() => showSpace(s))
         .on_mouse_down("right", () => this.menu(s))
-        .child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(11).font_bold().text_color(ink(fill)).child([...name][0]?.toUpperCase() ?? "?"))
+        .child(spaceMark(name, color, t))
         .when(!collapsed, el => el.child(div().min_w(0).flex_1().truncate().font_medium().text_color(t.foreground).child(name))
           .when(Boolean(s.machine), el => el.child(div().max_w(65).truncate().text_size(11).text_color(t.muted).child(s.machine)))))
       .child(v_flex().id(`spaces-focus-list-${s.id}`).flex_1().min_h(0).px(8).pb(14).overflow_y_scrollbar().mode("always")

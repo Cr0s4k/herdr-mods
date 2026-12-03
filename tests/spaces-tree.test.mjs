@@ -39,6 +39,7 @@ globalThis.__spacesNative = {
   shared: k => sharedState.get(k), setShared: (k, v) => sharedState.set(k, v),
   props: () => world.menu, keys: () => [], closeOverlay: id => world.closed.push(id), openOverlay: options => world.opened.push(options),
   window: () => ({ active: true, platform: "macos" }), layout: () => ({ id: "sidebar", size: { px: world.width } }),
+  layoutOptions: () => world.layoutOptions,
 };
 let source = (await readFile(new URL("../mods/space-hide/state.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
 source = "const { shared, setShared } = globalThis.__spacesNative;\n" + source;
@@ -69,7 +70,7 @@ globalThis.__spacesNative.homeTab = (await import("../mods/space-home/model.js")
 Object.assign(globalThis.__spacesNative, await import("../mods/space-cleanup/model.js"));
 source = (await readFile(new URL("../mods/spaces-pin/main.js", import.meta.url), "utf8"))
   .replace(/^import .*;\n/gm, "");
-source = "const { View, div, svg, v_flex, h_flex, ScrollHandle, spaces, machines, panes, terminals, run, theme, shared, setShared, window, layout, AgentTree, branch, openOverlay, hiddenSpaces, expireSpaces, ink, watchMotion, nextCommand, spacePipeline, pipelineRow, openPipeline, taskStages, recentHeader, sessionRow, closedSessions, resumeArgs, readTextFile, appHome, knownAgents, spaceTerminals, terminalRow, touch, quietSpaces, TRACES, sessions, exec, homeTab, USED, touchUse } = globalThis.__spacesNative;\n" + source;
+source = "const { View, div, svg, v_flex, h_flex, ScrollHandle, spaces, machines, panes, terminals, run, theme, shared, setShared, window, layout, layoutOptions, AgentTree, branch, openOverlay, hiddenSpaces, expireSpaces, ink, watchMotion, nextCommand, spacePipeline, pipelineRow, openPipeline, taskStages, recentHeader, sessionRow, closedSessions, resumeArgs, readTextFile, appHome, knownAgents, spaceTerminals, terminalRow, touch, quietSpaces, TRACES, sessions, exec, homeTab, USED, touchUse } = globalThis.__spacesNative;\n" + source;
 const { default: Spaces } = await import("data:text/javascript," + encodeURIComponent(source));
 const { reduce, forgettable } = await import("../mods/pipeline/pipeline-model.js");
 source = (await readFile(new URL("../mods/pipeline-close/main.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
@@ -92,7 +93,7 @@ const agent = (id, sp, status = "idle", extra = {}) => ({ address: id, pane: `${
 function setup() {
   preferences.clear(); sharedState.clear();
   Object.assign(world, { spaces: [space("app", true), space("other")], panes: [], agents: [agent("one", "app", "working"), agent("two", "other")],
-    terminals: [], calls: [], order: [], width: 268, menu: null, closed: [], opened: [] });
+    terminals: [], calls: [], order: [], width: 268, menu: null, closed: [], opened: [], layoutOptions: { space_marks: "letter" } });
   const view = new Spaces(); view.init({}, cx); return view;
 }
 function find(el, id) { return el?.styles?.id?.[0] === id ? el : (el?.nodes ?? []).map(n => find(n, id)).find(Boolean); }
@@ -104,6 +105,17 @@ test("the sidebar plus opens the space choices without starting a terminal", () 
   click(view.render(), "space-new");
   assert.deepEqual(world.calls, []);
   assert.deepEqual(world.opened, [{ mod: "space-new", kind: "popup", width: 300, height: 166 }]);
+});
+
+test("spaces show a color dot unless the layout's Space marks option asks for letters", () => {
+  const view = setup();
+  world.layoutOptions = {};
+  const mark = () => find(view.render(), "space-app").nodes[0].nodes.find(n => n.styles?.size?.[0] === 18);
+  assert.deepEqual(mark().nodes[0].styles.size, [9]);
+  assert.deepEqual(mark().nodes[0].styles.bg, ["ansi6"]);
+  world.layoutOptions = { space_marks: "letter" };
+  assert.equal(text(mark()), "A");
+  assert.deepEqual(mark().styles.bg, ["#22a99a"]);
 });
 
 test("one tree places agents inside their owning space and focuses the exact pane", () => {
