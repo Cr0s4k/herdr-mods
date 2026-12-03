@@ -83,7 +83,12 @@ def merge(payload):
 
     items = [named(repo, lambda repo: prepare(repo, payload["title"], bool(payload.get("commit")))) for repo in repos]
     if not any(item["changed"] for item in items):
-        raise ValueError("The agent made no changes to merge. Send it feedback, or discard the task.")
+        notes = []
+        for item in items:
+            note = elsewhere(item["worktree"])
+            if note:
+                notes.append((item["name"] + ": " if several else "") + note)
+        raise ValueError(" ".join(notes) or "The agent made no changes to merge. Send it feedback, or discard the task.")
     pending = [item for item in items if item["changed"] and not item["already"]]
     for item in pending:
         named(item, rebase)
@@ -195,9 +200,10 @@ def publish(payload):
         raise ValueError("This repository has no origin remote to push the branch to. Add one, or deliver by merging locally.")
     commit_leftovers(worktree, title, bool(payload.get("commit")))
     if git(top, "rev-parse", "refs/heads/" + branch) == payload.get("base"):
+        note = elsewhere(worktree)
         if payload.get("optional"):
-            return {"skipped": True}
-        raise ValueError("The agent made no changes to open a pull request for. Send it feedback, or discard the task.")
+            return {"skipped": True, **({"elsewhere": note} if note else {})}
+        raise ValueError(note or "The agent made no changes to open a pull request for. Send it feedback, or discard the task.")
     git(top, "push", "-q", "-u", "origin", branch + ":" + branch)
     where = worktree if worktree.is_dir() else top
     body = written(worktree) or payload.get("body") or title
@@ -233,11 +239,73 @@ def pr_revert(payload):
     return found
 
 
+def count(text):
+    return int(text) if text and text.isdigit() else 0
+
+
+def plural(number, word):
+    return str(number) + " " + word + ("" if number == 1 else "s")
+
+
+def nested_in(folder, depth=3):
+    if (folder / ".git").exists():
+        return [folder]
+    if depth == 0 or folder.name == "node_modules":
+        return []
+    try:
+        children = sorted(child for child in folder.iterdir() if child.is_dir() and not child.is_symlink())
+    except OSError:
+        return []
+    return [found for child in children for found in nested_in(child, depth - 1)]
+
+
+# An agent may check out another repository inside its worktree. The worktree's own Git ignores it there, and removing the
+# worktree deletes it, so its work is read here: commits on no remote and no other branch, and what removing it would lose.
+def checkouts(worktree):
+    found = []
+    for flags in ((), ("--ignored",)):
+        listed = git(worktree, "ls-files", "-z", "--others", "--directory", "--exclude-standard", *flags, optional=True) or ""
+        found += [path for name in listed.split("\0") if name.endswith("/") for path in nested_in(worktree / name)]
+    items = []
+    for path in found:
+        branch = git(path, "symbolic-ref", "--short", "-q", "HEAD", optional=True)
+        readable = git(path, "rev-parse", "--git-dir", optional=True) is not None
+        linked = (path / ".git").is_file()
+        dirty = bool(git(path, "status", "--porcelain", optional=True))
+        unshared = count(git(path, "rev-list", "--count", "HEAD", "--not", "--remotes", *(["--exclude=" + branch] if branch else []), "--branches", optional=True))
+        # A linked worktree's branches stay in its repository; a clone takes all of its own with it.
+        lose = ("HEAD", "--not", "--remotes", "--branches") if linked else ("HEAD", "--branches", "--not", "--remotes")
+        only_here = count(git(path, "rev-list", "--count", *lose, optional=True))
+        items.append({"path": path, "name": str(path.relative_to(worktree)) + "/", "branch": branch, "linked": linked, "dirty": dirty,
+                      "unshared": unshared, "work": dirty or unshared > 0 or not readable, "lost": dirty or only_here > 0 or not readable})
+    return items
+
+
+def checkout_line(item):
+    parts = ["branch " + item["branch"] if item["branch"] else "detached HEAD"]
+    if item["unshared"]:
+        parts.append(plural(item["unshared"], "commit") + " not pushed")
+    if item["dirty"]:
+        parts.append("uncommitted changes")
+    return item["name"] + " (" + ", ".join(parts) + ")"
+
+
+def elsewhere(worktree):
+    held = [item for item in checkouts(worktree) if item["work"]] if worktree.is_dir() else []
+    if not held:
+        return None
+    return ("The work is in checkouts of other repositories inside the worktree, which Pipeline doesn't deliver: " + ", ".join(map(checkout_line, held))
+            + ". Push or merge them yourself, then approve the task again: with nothing left unpushed, Pipeline closes it and removes the worktree."
+            + " To have Pipeline deliver them, add those repositories in Settings → Repositories.")
+
+
 # Work that changes no files, such as commenting on pull requests, has nothing to check, merge or open a pull request for.
 def changed(payload):
     for repo in payload["repos"]:
         worktree = Path(repo["worktree"])
         if not worktree.is_dir() or not repo.get("base") or git(worktree, "status", "--porcelain") or git(worktree, "rev-parse", "HEAD") != repo["base"]:
+            return {"changed": True}
+        if any(item["work"] for item in checkouts(worktree)):
             return {"changed": True}
     return {"changed": False}
 
@@ -517,11 +585,28 @@ def pr_edit(payload):
     return {"edited": True}
 
 
+def release(worktree):
+    kept = []
+    for item in checkouts(worktree):
+        if item["lost"]:
+            kept.append(checkout_line(item))
+        elif item["linked"]:
+            common = git(item["path"], "rev-parse", "--path-format=absolute", "--git-common-dir")
+            try:
+                git(common, "worktree", "remove", str(item["path"]))
+            except ValueError as error:
+                kept.append(item["name"] + " (" + str(error) + ")")
+    if kept:
+        raise ValueError("Pipeline left the worktree at " + str(worktree) + ", because it holds checkouts of other repositories with work that removing it would lose: "
+                         + ", ".join(kept) + ". Commit and push that work, or delete the folder yourself.")
+
+
 def remove(payload):
     top = git(payload["root"], "rev-parse", "--show-toplevel")
     worktree, force = Path(payload["worktree"]), bool(payload.get("force"))
     branch = branch_of(worktree, payload["branch"])
     if worktree.exists():
+        release(worktree)
         git(top, "worktree", "remove", *(["--force"] if force else []), str(worktree))
     git(top, "worktree", "prune", optional=True)
     for folder in (worktree.parent, worktree.parent.parent):

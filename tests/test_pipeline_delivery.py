@@ -178,6 +178,82 @@ class DeliveryTest(unittest.TestCase):
         self.assertEqual(delivery.changed(repos()), {"changed": True})
         self.assertEqual(delivery.changed({"repos": [{"worktree": str(self.home / "gone"), "base": self.base}]}), {"changed": True}, "a missing worktree is left to delivery to explain")
 
+    def nest(self, where="web"):
+        other = self.home / "other"
+        if not other.exists():
+            other.mkdir()
+            self.git(other, "init", "-q", "-b", "develop")
+            for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid"), ("commit.gpgsign", "false")):
+                self.git(other, "config", key, value)
+            (other / "page.txt").write_text("page\n")
+            self.git(other, "add", ".")
+            self.git(other, "commit", "-qm", "Base")
+            self.git(other, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        with open(self.repo / ".git/info/exclude", "a") as exclude:
+            exclude.write("/" + where + "/\n")
+        path = self.tree / where
+        self.git(other, "worktree", "add", "-q", "-b", "swe-1-" + where, str(path), "develop")
+        return other, path
+
+    def test_changed_sees_work_in_a_checkout_of_another_repository(self):
+        repos = lambda: {"repos": [{"worktree": str(self.tree), "base": self.base}]}
+        other, web = self.nest()
+        self.assertEqual(self.git(self.tree, "status", "--porcelain"), "", "the worktree's own Git ignores it")
+        self.assertEqual(delivery.changed(repos()), {"changed": False}, "a checkout with nothing new is no work")
+        (web / "page.txt").write_text("agent page\n")
+        self.assertEqual(delivery.changed(repos()), {"changed": True})
+        self.git(web, "commit", "-qam", "Agent page")
+        self.assertEqual(delivery.changed(repos()), {"changed": True})
+        self.git(other, "merge", "-q", "--ff-only", "swe-1-web")
+        self.assertEqual(delivery.changed(repos()), {"changed": False}, "work merged into another branch is delivered")
+        (web / "page.txt").write_text("more\n")
+        self.git(web, "commit", "-qam", "More")
+        self.assertEqual(delivery.changed(repos()), {"changed": True})
+        self.git(web, "update-ref", "refs/remotes/origin/swe-1-web", "HEAD")
+        self.assertEqual(delivery.changed(repos()), {"changed": False}, "pushed work is delivered")
+
+    def test_publish_and_merge_say_where_the_work_is_when_it_is_in_another_repository(self):
+        self.with_origin()
+        _, web = self.nest()
+        (web / "page.txt").write_text("agent page\n")
+        with self.assertRaisesRegex(ValueError, r"web/ \(branch swe-1-web, uncommitted changes\)"):
+            delivery.merge(self.payload("merge"))
+        self.git(web, "commit", "-qam", "Agent page")
+        with self.assertRaisesRegex(ValueError, r"doesn't deliver: web/ \(branch swe-1-web, 1 commit not pushed\)"):
+            delivery.publish(self.payload("publish", target="main"))
+        skipped = delivery.publish(self.payload("publish", target="main", optional=True))
+        self.assertTrue(skipped["skipped"])
+        self.assertIn("web/ (branch swe-1-web, 1 commit not pushed)", skipped["elsewhere"])
+
+    def test_remove_takes_a_nested_worktree_out_through_its_own_repository(self):
+        other, web = self.nest()
+        (web / "page.txt").write_text("agent page\n")
+        self.git(web, "commit", "-qam", "Agent page")
+        tip = self.git(web, "rev-parse", "HEAD")
+        delivery.remove(self.payload("remove", force=True))
+        self.assertFalse(self.tree.exists())
+        self.assertEqual(self.git(other, "rev-parse", "swe-1-web"), tip, "its branch stays in its own repository")
+        self.assertEqual(len(self.git(other, "worktree", "list").splitlines()), 1, "and its worktree is gone from that repository's list")
+
+    def test_remove_never_deletes_work_in_checkouts_of_other_repositories(self):
+        other, web = self.nest()
+        (web / "page.txt").write_text("agent page\n")
+        with self.assertRaisesRegex(ValueError, r"would lose: web/ \(branch swe-1-web, uncommitted changes\)"):
+            delivery.remove(self.payload("remove", force=True))
+        self.assertEqual((web / "page.txt").read_text(), "agent page\n")
+        self.git(web, "checkout", "--", "page.txt")
+        with open(self.repo / ".git/info/exclude", "a") as exclude:
+            exclude.write("/.scratch/\n")
+        clone = self.tree / ".scratch/tools/lib"
+        subprocess.run(["git", "clone", "-q", str(other), str(clone)], check=True, capture_output=True)
+        (clone / "page.txt").write_text("local only\n")
+        self.git(clone, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qam", "Local only")
+        with self.assertRaisesRegex(ValueError, r"\.scratch/tools/lib/ \(branch develop, 1 commit not pushed\)"):
+            delivery.remove(self.payload("remove", force=True))
+        self.assertTrue(self.tree.exists())
+        self.assertEqual((clone / "page.txt").read_text(), "local only\n")
+        self.assertFalse(web.exists(), "a clean nested worktree still goes")
+
     def test_conflicts_leave_both_branches_as_they_were(self):
         self.agent_commits("app.txt", "agent\n")
         tip = self.git(self.repo, "rev-parse", self.workspace["branch"])

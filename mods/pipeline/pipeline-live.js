@@ -948,7 +948,7 @@ export class LiveRunner {
 
   async publish(state, task, workspaces) {
     if (!workspaces.length) throw new Error("This task has no worktree to open a pull request from.");
-    const several = task.repos.length > 1, opened = {};
+    const several = task.repos.length > 1, opened = {}, elsewhere = [];
     const body = task.ticket?.url ? `${SOURCES[task.ticket.provider]}: ${task.ticket.url}` : task.title;
     const title = task.ticket ? `${task.ticket.key}: ${task.title}` : task.title;
     for (const ws of workspaces.filter(ws => !task.prs?.[ws.name]?.merged)) {
@@ -956,13 +956,14 @@ export class LiveRunner {
         const pr = await this.host.delivery({ cwd: ws.source, on: state.context.on }, { op: "publish", root: ws.source, worktree: ws.root, branch: ws.branch, base: ws.base, target: ws.target,
           title, body, commit: Boolean(task.commit), ...(several ? { optional: true } : {}), ...(state.evidence && state.evidencePr ? { evidence: true } : {}), ...(state.draftPr ? { draft: true } : {}) });
         if (!pr.skipped) opened[ws.name] = { url: pr.url, number: pr.number };
+        else if (pr.elsewhere) elsewhere.push(`${ws.name}: ${pr.elsewhere}`);
       } catch (error) {
         const message = error?.message || String(error);
         if (!several) throw error;
         throw new Error(`${ws.name}: ${message}${Object.keys(opened).length ? ` Already open: ${prList(opened)}. Approving again reuses them.` : ""}`);
       }
     }
-    if (!Object.keys(opened).length) throw new Error("The agent made no changes to open a pull request for. Send it feedback, or discard the task.");
+    if (!Object.keys(opened).length) throw new Error(elsewhere.join(" ") || "The agent made no changes to open a pull request for. Send it feedback, or discard the task.");
     const all = { ...task.prs, ...opened }, links = Object.entries(all).filter(([, pr]) => pr.url);
     if (links.length > 1) for (const [name, pr] of links.filter(([, pr]) => !pr.merged)) {
       const others = links.filter(([other]) => other !== name).map(([other, pr]) => `- ${other}: ${pr.url}`);

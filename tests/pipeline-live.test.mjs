@@ -1422,7 +1422,7 @@ const prsAcross = github => {
     async delivery(at, payload) {
       world.scripts.push(["delivery", { ...payload, at: at.cwd }]);
       const repo = at.cwd.split("/").pop();
-      if (payload.op === "publish") return world.skip?.includes(repo) ? { skipped: true } : { url: `https://github.com/me/${repo}/pull/${++n}`, number: n };
+      if (payload.op === "publish") return world.skip?.includes(repo) ? { skipped: true, ...(world.elsewhere?.[repo] ? { elsewhere: world.elsewhere[repo] } : {}) } : { url: `https://github.com/me/${repo}/pull/${++n}`, number: n };
       if (payload.op === "pr_states") return { states: Object.fromEntries(payload.urls.map(url => [url, github(url.split("/")[4], url)])) };
       return {};
     },
@@ -1463,6 +1463,10 @@ test("pull requests open one per repository, each body linking the others", asyn
   skipped.store = { [id]: none };
   await step(again);
   assert.match(row(skipped.state(), "T-1").error, /no changes to open a pull request for/);
+  skipped.elsewhere = { api: "The work is in checkouts of other repositories inside the worktree, which Pipeline doesn't deliver: web/ (branch t-1, 1 commit not pushed)." };
+  skipped.store = { [id]: reduce(skipped.state(), { type: "approve", id: "T-1" }, 0) };
+  await step(again);
+  assert.equal(row(skipped.state(), "T-1").error, `api: ${skipped.elsewhere.api}`, "work left in another repository's checkout is named, not called no changes");
 });
 
 test("the card shows the most pressing need across pull requests; the task finishes when every one merged", async () => {
