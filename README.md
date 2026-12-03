@@ -146,7 +146,7 @@ the working notes agents follow in this repository; they are useful to people to
 | `mods/workspace-status-git/` | Herdr's bottom status bar, cloned, with commits to push and pull beside the branch |
 | `mods/changes-modal/sync.js` | Reads the branch's ahead/behind counts, shared with the status bar and review pane through symlinks |
 | `mods/workspace-chrome-minimal/` | Herdr's sidebar header, cloned, without the logo and name; keeps Search and the sidebar toggle |
-| `layouts/main-custom.json` | Herdr's default layout, cloned, using the mods above (`files-modal` and `changes-modal` replace `files` and `changes`) |
+| `layouts/main-custom.json` | Herdr's default layout, cloned: its sheet frame with the mods above in place of `sheet-side`, `sheet-tabs` and `sheet-pane` (`files-modal` and `changes-modal` replace `files` and `changes`; every side panel is `bare`), and our status bar below the sheet |
 | `skills/herdr-pipeline/` | what Pipeline and the ticket panels tell agents (summary, screenshots, pull request description, implementer, follow-up requests), one Markdown file each in `procedures/`; `examples.md` shows every message in full and `preview.mjs` regenerates it. `mods/pipeline/procedures` is a symlink to the files and `mods/pipeline/procedures.js` fills them in |
 | `skills/herdr-show/` | tells Claude and Codex to post images with `herdr-show` and how to handle send-backs |
 | `upgrade.sh` | merges a new Herdr version's originals into the clones (see Upgrading with Herdr) |
