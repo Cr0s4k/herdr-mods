@@ -46,14 +46,14 @@ snapshot "$tree"
 git -C "$tree" add -A
 git -C "$tree" diff --cached --quiet || git -C "$tree" commit -q -m "Herdr $version originals of the cloned mods and layout"
 
-# Herdr's own layout moving off a mod leaves our clone of it on code Herdr no longer changes.
+# Herdr's own layout moving off a mod leaves our clone of it behind Herdr's look.
 uses() { git show "$1:layouts/main-custom.json" 2>/dev/null | jq -r '[.. | objects | .mod? | strings] | unique[]'; }
 gone="$(LC_ALL=C comm -23 <(uses "$before") <(uses upstream))"
 added="$(LC_ALL=C comm -13 <(uses "$before") <(uses upstream) | paste -sd, - | sed 's/,/, /g')"
 for m in "$repo"/mods/*/; do
   shipped="$(jq -r '.cloned_from.name // empty' "$m/mod.json")"
   [ -n "$shipped" ] && grep -qx "$shipped" <<<"$gone" || continue
-  echo "Herdr's layout no longer uses $shipped, so $(basename "$m") copies code Herdr stopped changing."
+  echo "Herdr's layout no longer uses $shipped, so $(basename "$m"), which copies it, drifts from Herdr's look."
   echo "  Its layout now uses ${added:-other mods}. Re-clone from the replacement: skills/herdr-mods-upgrade/SKILL.md."
 done
 

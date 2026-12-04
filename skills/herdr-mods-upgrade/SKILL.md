@@ -52,8 +52,7 @@ Work in the herdr-mods repo on `main` with a clean tree.
 ## When Herdr replaces a mod we clone
 
 `./upgrade.sh` prints "Herdr's layout no longer uses <mod>" when Herdr's own layout moves to another
-mod: the clone still merges, but Herdr no longer changes the code it copies, so it drifts from Herdr's
-look. Herdr 0.1.19 did this to `tabs` and `pane` (now `sheet-tabs` and `sheet-pane`), and to `spaces`,
+mod: the clone still merges, but Herdr's new look lives in the replacement, so ours drifts from it. Herdr 0.1.19 did this to `tabs` and `pane` (now `sheet-tabs` and `sheet-pane`), and to `spaces`,
 `workspace-chrome` and `workspace-status` (`sheet-side`, no status row). Re-clone in the same folder:
 
 1. Start from the replacement's files in `~/.config/herdr-app/mods/<new>/`, with its `mods/<new>/`
