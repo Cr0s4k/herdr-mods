@@ -13,7 +13,7 @@ typography:
 rounded:
   badge: "4px"
   control: "6px"
-  tab: "7px"
+  tab: "9px"
   task: "9px"
   panel: "10px"
 spacing:
@@ -47,8 +47,8 @@ components:
     height: "34px"
   workspace-tab:
     rounded: "{rounded.tab}"
-    padding: "0 10px"
-    height: "29px"
+    padding: "0 13px"
+    height: "35px"
   pipeline-task-node:
     typography: "{typography.label}"
     rounded: "{rounded.task}"
@@ -182,7 +182,7 @@ Pipeline search and Plane capture fields use capture-search-input measurements, 
 
 ### Workspace navigation
 
-Tabs use the workspace-tab silhouette with compact type (12.8), a small icon (14) and truncated names (maximum width 170). Active tabs use raised, border and foreground; inactive tabs use chrome and muted. Horizontal scrolling keeps the tab strip accessible as space runs out. Existing panel toggles use selected to indicate the open panel.
+Tabs follow Herdr's sheet: the workspace-tab silhouette, rounded at the top only, with compact type (12.5), a small icon (14) and truncated names (maximum width 170). The active tab is part of the sheet below it: `background` (or the program's own background when one fills the sheet), medium weight and foreground, with curved feet joining the sheet. Inactive tabs are bare chrome with muted text and a dimmed icon. Horizontal scrolling keeps the tab strip accessible as space runs out. Panel toggles use selected to indicate the open panel, and the tab bar's tools drop their labels, then hide, when the active tab would get less than 110.
 
 ### Pipeline task nodes and inspector rows
 

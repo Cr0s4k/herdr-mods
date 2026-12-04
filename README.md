@@ -126,8 +126,8 @@ the working notes agents follow in this repository; they are useful to people to
 | `mods/review-pane/` | Git inside a normal pane, sharing the existing view through a symlink |
 | `mods/files-pane/`, `mods/show-pane/`, `mods/loops-pane/` | Normal pane versions of the existing panels, sharing their views through symlinks |
 | `mods/tabs-show/panel-actions.js` | Shared Move to pane action and keyboard-focus handling |
-| `mods/pane-titles/` | Herdr's pane header, cloned, with a readable Git title for review panes |
-| `mods/tabs-show/` | Herdr's tab bar, cloned, with Show and Loops buttons added |
+| `mods/pane-titles/` | Herdr's sheet pane header (`sheet-pane`), cloned, with readable titles for panel panes and the Git summary for review panes |
+| `mods/tabs-show/` | Herdr's sheet tab bar (`sheet-tabs`), cloned, with the Home tab, GitHub, Pipeline, feature toggles, Changes + terminal and our panels' buttons; they drop to icons when the row is short of room |
 | `mods/loops/` | Codex, Claude and OpenCode goals and scheduled loops panel, with Python readers |
 | `mods/skills/`, `mods/skills-pane/` | Skills inventory and reader, with shared-file deduplication, scope and agent filters, and a normal pane view |
 | `mods/brief/`, `mods/brief-pane/` | Since you left: per-space activity, persistent handoffs, unread history and pane view |
@@ -146,7 +146,7 @@ the working notes agents follow in this repository; they are useful to people to
 | `mods/workspace-status-git/` | Herdr's bottom status bar, cloned, with commits to push and pull beside the branch |
 | `mods/changes-modal/sync.js` | Reads the branch's ahead/behind counts, shared with the status bar and review pane through symlinks |
 | `mods/workspace-chrome-minimal/` | Herdr's sidebar header, cloned, without the logo and name; keeps Search and the sidebar toggle |
-| `layouts/main-custom.json` | Herdr's default layout, cloned: its sheet frame with the mods above in place of `sheet-side`, `sheet-tabs` and `sheet-pane` (`files-modal` and `changes-modal` replace `files` and `changes`; every side panel is `bare`), and our status bar below the sheet |
+| `layouts/main-custom.json` | Herdr's default layout, cloned: its sheet frame with our sidebar in place of `sheet-side`, `tabs-show` and `pane-titles` in place of `sheet-tabs` and `sheet-pane` (`files-modal` and `changes-modal` replace `files` and `changes`; every side panel is `bare`), and our status bar below the sheet |
 | `skills/herdr-pipeline/` | what Pipeline and the ticket panels tell agents (summary, screenshots, pull request description, implementer, follow-up requests), one Markdown file each in `procedures/`; `examples.md` shows every message in full and `preview.mjs` regenerates it. `mods/pipeline/procedures` is a symlink to the files and `mods/pipeline/procedures.js` fills them in |
 | `skills/herdr-show/` | tells Claude and Codex to post images with `herdr-show` and how to handle send-backs |
 | `upgrade.sh` | merges a new Herdr version's originals into the clones (see Upgrading with Herdr) |

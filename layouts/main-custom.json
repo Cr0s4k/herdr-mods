@@ -68,7 +68,7 @@
           },
           "id": "tabs",
           "size": {
-            "px": 42
+            "px": 46
           },
           "type": "block",
           "window_drag": true
@@ -106,7 +106,8 @@
                         "content": {
                           "mod": "pane-titles"
                         },
-                        "height": 32
+                        "height": 32,
+                        "program_background": true
                       },
                       "lone": true,
                       "veil": 0.15

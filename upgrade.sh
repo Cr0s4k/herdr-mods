@@ -37,6 +37,7 @@ snapshot() {
   done
 }
 
+before="$(git rev-parse upstream)"
 tree="$(mktemp -d)"
 trap 'git worktree remove --force "$tree" 2>/dev/null || rm -rf "$tree"' EXIT
 git worktree add -q "$tree" upstream
@@ -45,18 +46,39 @@ snapshot "$tree"
 git -C "$tree" add -A
 git -C "$tree" diff --cached --quiet || git -C "$tree" commit -q -m "Herdr $version originals of the cloned mods and layout"
 
+# Herdr's own layout moving off a mod leaves our clone of it on code Herdr no longer changes.
+uses() { git show "$1:layouts/main-custom.json" 2>/dev/null | jq -r '[.. | objects | .mod? | strings] | unique[]'; }
+gone="$(LC_ALL=C comm -23 <(uses "$before") <(uses upstream))"
+added="$(LC_ALL=C comm -13 <(uses "$before") <(uses upstream) | paste -sd, - | sed 's/,/, /g')"
+for m in "$repo"/mods/*/; do
+  shipped="$(jq -r '.cloned_from.name // empty' "$m/mod.json")"
+  [ -n "$shipped" ] && grep -qx "$shipped" <<<"$gone" || continue
+  echo "Herdr's layout no longer uses $shipped, so $(basename "$m") copies code Herdr stopped changing."
+  echo "  Its layout now uses ${added:-other mods}. Re-clone from the replacement: skills/herdr-mods-upgrade/SKILL.md."
+done
+
 if git merge-base --is-ancestor upstream main; then
   echo "Up to date with Herdr $version."
   exit 0
 fi
 
-if git merge -q --no-ff upstream -m "Merge Herdr $version originals into the clones"; then
-  echo "Merged Herdr $version cleanly. Next: ./install.sh, check Herdr, then git push origin main upstream."
-  exit 0
-fi
+base="$(git merge-base HEAD upstream)"
+git merge -q --no-ff --no-commit upstream -m "Merge Herdr $version originals into the clones" || true
+git rev-parse -q --verify MERGE_HEAD >/dev/null || { echo "The merge didn't start; nothing changed."; exit 1; }
+
+# A clone that now copies a different shipped mod has no base for it on upstream: keep ours whole.
+for m in "$repo"/mods/*/; do
+  ours="$(basename "$m")"
+  shipped="$(git show "HEAD:mods/$ours/mod.json" 2>/dev/null | jq -r '.cloned_from.name // empty' || true)"
+  was="$(git show "$base:mods/$ours/mod.json" 2>/dev/null | jq -r '.cloned_from.name // empty' || true)"
+  [ -n "$shipped" ] && [ -n "$was" ] && [ "$shipped" != "$was" ] || continue
+  git restore --source=HEAD --staged --worktree -- "mods/$ours"
+  echo "$ours now copies $shipped instead of $was: kept ours, and upstream records $shipped from here on."
+  from="$(git show "HEAD:mods/$ours/mod.json" | jq -r '.cloned_from.version')"
+  [ "$from" = "$version" ] || echo "  It was cloned from Herdr $from: carry over what Herdr changed in $shipped since then by hand."
+done
 
 # A clone made from this very version has no base on upstream yet: its add/add conflict resolves to ours.
-base="$(git merge-base HEAD MERGE_HEAD)"
 for f in $(git diff --name-only --diff-filter=U); do
   git cat-file -e "$base:$f" 2>/dev/null && continue
   meta="$f"; [[ "$f" == mods/* ]] && meta="$(echo "$f" | cut -d/ -f1-2)/mod.json"

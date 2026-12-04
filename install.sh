@@ -27,11 +27,14 @@ check() {
 }
 
 behind() {
-  local now f v
+  local now f v s r
   now="$(herdr-app --version | awk '{print $2}')"
   for f in "$repo"/mods/*/mod.json "$repo"/layouts/*.json; do
     v="$(jq -r '.cloned_from.version // empty' "$f")"
     [ -z "$v" ] || [ "$v" = "$now" ] || echo "  ${f#"$repo"/} is from Herdr $v, Herdr is $now"
+    s="$(jq -r '.cloned_from.name // empty' "$f")"
+    r="$(git -C "$repo" show "upstream:${f#"$repo"/}" 2>/dev/null | jq -r '.cloned_from.name // empty' || true)"
+    [ -z "$s" ] || [ -z "$r" ] || [ "$s" = "$r" ] || echo "  ${f#"$repo"/} copies $s, upstream still records $r"
   done
 }
 

@@ -56,8 +56,8 @@ bound that key in that section or gave the action a key already (`scripts/keys.s
   (`./install.sh` lists clones behind it), follow `skills/herdr-mods-upgrade/SKILL.md`.
 - In a clone, keep Herdr's functions where they are and add ours beside them; edit Herdr's lines
   only where the feature needs it. Merges of new Herdr versions stay clean that way.
-- After cloning another shipped mod (with `cloned_from` in its `mod.json`), run `./upgrade.sh`
-  once: it records the original on `upstream`.
+- After cloning another shipped mod (with `cloned_from` in its `mod.json`), or moving a clone to
+  another one, run `./upgrade.sh` once: it records the original on `upstream`.
 - Keep `mod.json` and layout JSON key-sorted (`jq -S`), the format `upstream` uses; any other
   formatting makes every merge conflict.
 - A mod can't import from another mod's folder or read files there with `fs`. To share a module,

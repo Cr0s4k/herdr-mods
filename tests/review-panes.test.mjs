@@ -37,7 +37,7 @@ function setup() {
   preferences.clear();
   return new ReviewPanes();
 }
-const cx = { spawn: fn => world.tasks.push(fn(cx)), sleep: async () => {}, notify() {} };
+const cx = { spawn: fn => world.tasks.push(fn(cx)), sleep: async () => {}, notify() {}, timer: { after: (_ms, fn) => fn(cx) } };
 
 test("creates two normal panes, starts in the live folder and restores the agent's focus", async () => {
   const view = setup();
@@ -111,7 +111,7 @@ function element() {
 Object.assign(globalThis.__reviewNative, {
   View: class {}, div: element, svg: element, image: element, h_flex: element, ReviewPanes,
   Button: { new: id => element().id(id) },
-  ScrollHandle: { new: () => ({ scroll_to_item() {} }) },
+  ScrollHandle: { new: () => ({ scroll_to_item() {} }) }, Scrollbar: { horizontal: () => element() },
   GitHubRepo: class { constructor() { this.opening = false; } }, repositoryContext: () => ({ cwd: null }),
   shared: key => preferences.get(key),
   layout: () => world.layout, layoutOptions: () => world.layoutOptions ?? {},
@@ -128,8 +128,11 @@ globalThis.localStorage = { getItem: key => preferences.get(key) ?? null, setIte
 source = (await readFile(new URL("../mods/tabs-show/ui.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
 source = "const { exec } = globalThis.__reviewNative;\n" + source;
 Object.assign(globalThis.__reviewNative, await import("data:text/javascript," + encodeURIComponent(source)));
+source = (await readFile(new URL("../mods/tabs-show/sidebar.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
+source = "const { layout, layoutOptions, run, setShared, shared, window } = globalThis.__reviewNative;\n" + source;
+Object.assign(globalThis.__reviewNative, await import("data:text/javascript," + encodeURIComponent(source)));
 source = (await readFile(new URL("../mods/tabs-show/main.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
-source = "const { View, div, svg, image, h_flex, Button, ScrollHandle, spaces, panes, focused, run, theme, window, shared, setShared, layout, layoutOptions, settings, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
+source = "const { View, div, svg, image, h_flex, Button, Scrollbar, ScrollHandle, spaces, panes, focused, run, theme, window, shared, setShared, layout, settings, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, resizeSidebar, hideSidebar, showSidebar, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
 const { default: Tabs } = await import("data:text/javascript," + encodeURIComponent(source));
 function setupTabs() {
   setup();
@@ -147,15 +150,15 @@ test("a hidden sidebar shows the sheet's left margin and a tab bar button that b
   const tabs = setupTabs();
   world.layout.children.push({ id: "sidebar", hidden: true, size: { px: 76 } }, { id: "sheet-left-margin", hidden: true });
   preferences.set("sidebar.width", 300);
-  const root = tabs.render();
+  const root = tabs.render(cx);
   assert.deepEqual(world.calls.filter(([name]) => name.startsWith("layout.")), [["layout.show", { id: "sheet-left-margin" }]]);
   world.calls = [];
-  find(root, "show-sidebar").handlers.click({}, cx);
-  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 300 }], ["layout.show", { id: "sidebar" }]]);
+  find(root, "restore-sidebar").handlers.click({}, cx);
+  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 300 }], ["layout.show", { id: "sidebar" }], ["layout.hide", { id: "sheet-left-margin" }]]);
   world.layout.children[1].hidden = false; world.layout.children[1].size.px = 300; world.layout.children[2].hidden = false;
   world.calls = [];
-  const shown = tabs.render();
-  assert.equal(find(shown, "show-sidebar"), undefined);
+  const shown = tabs.render(cx);
+  assert.equal(find(shown, "restore-sidebar"), undefined);
   assert.deepEqual(world.calls.filter(([name]) => name.startsWith("layout.")), [["layout.hide", { id: "sheet-left-margin" }]]);
 });
 
@@ -163,21 +166,21 @@ test("switching Sidebar button hides a sidebar on the rail, and puts a hidden on
   const tabs = setupTabs();
   world.layout.children.push({ id: "sidebar", size: { px: 76 } });
   preferences.set("sidebar.width", 300);
-  tabs.render();
+  tabs.render(cx);
   world.layoutOptions = { sidebar_button: "hide" };
   world.calls = [];
-  tabs.render();
-  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 300 }], ["layout.hide", { id: "sidebar" }]]);
+  tabs.render(cx);
+  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 300 }], ["layout.hide", { id: "sidebar" }], ["layout.show", { id: "sheet-left-margin" }]]);
   world.layout.children[1] = { id: "sidebar", hidden: true, size: { px: 300 } };
   world.layoutOptions = { sidebar_button: "rail" };
   world.calls = [];
-  tabs.render();
-  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 76 }], ["layout.show", { id: "sidebar" }]]);
+  tabs.render(cx);
+  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 76 }], ["layout.show", { id: "sidebar" }], ["layout.hide", { id: "sheet-left-margin" }]]);
   world.layoutOptions = {};
 });
 
 test("Files, Changes, Show, Loops, Brief, Skills, Watchers and Tasks toggle side panels without creating panes", () => {
-  const tabs = setupTabs(), root = tabs.render();
+  const tabs = setupTabs(), root = tabs.render(cx);
   for (const id of ["files", "changes", "show", "loops", "brief", "skills", "watchers", "plane"]) {
     world.calls = [];
     find(root, `panel-${id}`).handlers.click({}, cx);
@@ -188,7 +191,7 @@ test("Files, Changes, Show, Loops, Brief, Skills, Watchers and Tasks toggle side
   }
   world.layout.children[0].hidden = false;
   world.calls = [];
-  find(tabs.render(), "panel-files").handlers.click({}, cx);
+  find(tabs.render(cx), "panel-files").handlers.click({}, cx);
   assert.deepEqual(world.calls, [["layout.hide", { id: "panel" }]]);
   assert.equal(world.tasks.length, 0);
 });
@@ -198,7 +201,7 @@ test("the normal Changes side panel can close and restore per space independentl
   world.layout.children[0].hidden = false;
   world.layout.children[0].children[0].active = "changes";
   world.panes.push({ pane: "review", mod: "review-pane", tab: "tab" });
-  let root = tabs.render();
+  let root = tabs.render(cx);
   assert.equal(find(root, "panel-changes").styles.bg[0], "selected");
   assert.match(text(find(root, "review-changes")), /Focus changes/);
   world.calls = [];
@@ -206,11 +209,13 @@ test("the normal Changes side panel can close and restore per space independentl
   assert.deepEqual(world.calls, [["layout.hide", { id: "panel" }]]);
   assert.equal(world.panes.length, 2);
 
-  // The remembered Changes panel remains a valid choice when returning to a space.
+  // Coming back to a space brings back the panel it had open, though a review pane hid it meanwhile.
+  world.layout.children[0].hidden = false;
+  tabs.render(cx);
   world.layout.children[0].hidden = true;
   tabs.space = "another-space";
   world.calls = [];
-  root = tabs.render();
+  root = tabs.render(cx);
   assert.deepEqual(world.calls, [
     ["layout.select", { stack: "panel-body", child: "changes" }],
     ["layout.show", { id: "panel" }],
@@ -218,20 +223,20 @@ test("the normal Changes side panel can close and restore per space independentl
 });
 
 test("Changes is a distinct action that explains the terminal before opening", async () => {
-  const tabs = setupTabs(), root = tabs.render(), button = find(root, "review-changes");
+  const tabs = setupTabs(), root = tabs.render(cx), button = find(root, "review-changes");
   assert.match(find(root, "panel-changes").styles.tooltip[0], /Git side panel/);
   assert.match(text(button), /Changes \+ terminal/);
   assert.match(button.styles.tooltip[0], /terminal underneath in this tab/);
   button.handlers.click({}, cx);
-  assert.match(text(find(tabs.render(), "review-changes")), /Opening/);
+  assert.match(text(find(tabs.render(cx), "review-changes")), /Opening/);
   await Promise.all(world.tasks);
-  assert.match(text(find(tabs.render(), "review-changes")), /Focus changes/);
+  assert.match(text(find(tabs.render(cx), "review-changes")), /Focus changes/);
   assert.equal(world.panes.length, 3);
 });
 
 test("Pipeline opens as a mod-only tab and focuses an existing view without duplicating it", () => {
   const tabs = setupTabs();
-  find(tabs.render(), "open-pipeline").handlers.click({}, cx);
+  find(tabs.render(cx), "open-pipeline").handlers.click({}, cx);
   assert.equal(world.calls.at(-1)[0], "tab.new");
   assert.equal(world.calls.at(-1)[1].mod, "pipeline");
   assert.equal(world.calls.at(-1)[1].props.context.cwd, "/stale");
@@ -241,27 +246,27 @@ test("Pipeline opens as a mod-only tab and focuses an existing view without dupl
   const older = { context: { id: JSON.stringify([null, "/stale"]), cwd: "/stale", on: null, name: "stale" } };
   for (const owner of [undefined, "elsewhere"]) {
     preferences.set("pipeline.prototype.v1", { ["live:" + older.context.id]: { ...older, space: owner } });
-    find(tabs.render(), "open-pipeline").handlers.click({}, cx);
+    find(tabs.render(cx), "open-pipeline").handlers.click({}, cx);
     assert.equal(world.calls.at(-1)[1].props.context.id, owner ? JSON.stringify([null, "/stale", "space"]) : older.context.id);
   }
   preferences.delete("pipeline.prototype.v1");
   world.spaces[0].tabs.push({ id: "pipeline-tab", active: false });
   world.panes.push({ pane: "pipeline-pane", mod: "pipeline", tab: "pipeline-tab" });
   world.calls = [];
-  find(tabs.render(), "open-pipeline").handlers.click({}, cx);
+  find(tabs.render(cx), "open-pipeline").handlers.click({}, cx);
   assert.deepEqual(world.calls, [["tab.select", { id: "pipeline-tab" }], ["pane.focus", { pane: "pipeline-pane" }]]);
 });
 
 test("the Pipeline button counts this space's live tasks waiting for an answer", () => {
   const tabs = setupTabs();
-  assert.doesNotMatch(text(find(tabs.render(), "open-pipeline")), /Needs you/);
+  assert.doesNotMatch(text(find(tabs.render(cx), "open-pipeline")), /Needs you/);
   preferences.set("pipeline.prototype.v1", {
     simulation: { tasks: [{ id: "S", status: "input" }] },
     "live:a": { live: true, space: "space", tasks: [{ id: "A", status: "input" }, { id: "B", status: "working" }] },
     "live:b": { live: true, space: "space", tasks: [{ id: "C", status: "input" }] },
     "live:c": { live: true, space: "elsewhere", tasks: [{ id: "D", status: "input" }] },
   });
-  try { assert.match(text(find(tabs.render(), "open-pipeline")), /Needs you 2/); }
+  try { assert.match(text(find(tabs.render(cx), "open-pipeline")), /Needs you 2/); }
   finally { preferences.delete("pipeline.prototype.v1"); }
 });
 
@@ -269,23 +274,23 @@ test("every space gets one Home tab, first in its tab bar, drawn as an icon that
   const tabs = setupTabs();
   world.spaces.push({ id: "other", active: false, tabs: [{ id: "far", active: true }] });
   world.panes.push({ pane: "far-pane", terminal: "far-terminal", tab: "far" });
-  tabs.render();
+  tabs.render(cx);
   const made = id => ["tab.new", { space: id, name: "Home", mod: "space-home", props: { space: id }, focus: false }];
   assert.deepEqual(world.calls, [made("space"), made("other")]);
   world.calls = [];
-  tabs.render();
+  tabs.render(cx);
   assert.deepEqual(world.calls, [], "a Home that was just asked for isn't asked for again");
 
   world.spaces[0].tabs.push({ id: "home", name: "Home", named: true, active: false });
   world.panes.push({ pane: "home-pane", mod: "space-home", tab: "home" });
   tabs.homeAsked = {};
-  tabs.render();
+  tabs.render(cx);
   assert.deepEqual(world.calls, [["tab.move", { id: "home", index: 1 }], made("other")]);
 
   world.spaces[0].tabs.reverse();
   tabs.homeAsked = { other: Date.now() };
   world.calls = [];
-  const root = tabs.render(), home = find(root, "tab-home");
+  const root = tabs.render(cx), home = find(root, "tab-home");
   assert.deepEqual(world.calls, []);
   assert.equal(text(home), "");
   assert.equal(find(root, "close-home"), undefined);
@@ -297,15 +302,35 @@ test("every space gets one Home tab, first in its tab bar, drawn as an icon that
 test("with Home switched off its tab closes wherever the space has another tab", () => {
   const tabs = setupTabs();
   preferences.set("features", { home: false });
-  tabs.render();
+  tabs.render(cx);
   assert.deepEqual(world.calls, []);
   world.spaces[0].tabs.unshift({ id: "home", name: "Home", named: true, active: false });
   world.panes.push({ pane: "home-pane", mod: "space-home", tab: "home" });
-  tabs.render();
+  tabs.render(cx);
   assert.deepEqual(world.calls, [["tab.close", { id: "home", confirmed: true }]]);
   world.spaces[0].tabs = [world.spaces[0].tabs[0]];
   tabs.homeAsked = {};
   world.calls = [];
-  tabs.render();
+  tabs.render(cx);
   assert.deepEqual(world.calls, [], "a space's last tab stays: closing it would close the space");
+});
+
+test("the tab bar's tools drop their labels, then hide, when the active tab would get less than 110", () => {
+  const tabs = setupTabs();
+  let root = tabs.render(cx);
+  assert.match(text(find(root, "panel-files")), /Files/);
+  find(root, "tab-tools").handlers.size_change({ width: 700 }, cx);
+  root.handlers.size_change({ width: 900 }, cx);
+  root = tabs.render(cx);
+  assert.match(text(find(root, "panel-files")), /Files/, "the measured width decides, not the guess");
+  root.handlers.size_change({ width: 600 }, cx);
+  root = tabs.render(cx);
+  assert.equal(text(find(root, "panel-files")).trim(), "");
+  assert.equal(text(find(root, "review-changes")).trim(), "");
+  assert.match(find(root, "review-changes").styles.tooltip[0], /^Changes \+ terminal: /);
+  root.handlers.size_change({ width: 400 }, cx);
+  root = tabs.render(cx);
+  assert.equal(find(root, "panel-files"), undefined);
+  assert.equal(find(root, "open-github"), undefined);
+  assert.ok(find(root, "tab-new"));
 });
