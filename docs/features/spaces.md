@@ -19,6 +19,10 @@ without changing focus. Click an agent to focus its pane. Worktree spaces remain
 under their checkout and start collapsed; subagents start collapsed too, and clicking
 a subagent opens its live preview. Expansion choices survive restarts.
 
+Around the tree the sidebar is Herdr's own: **Search or run** opens the command palette (on
+macOS it heads the list, under the window buttons), and the footer switches machine and opens
+Settings.
+
 A space's other terminals are listed after its agents: each is named after its tab (when
 you named it) or its folder, with the program running in it beside the name (`web  node`).
 Click one to focus its pane. Two with the same name also show their tab number, or their

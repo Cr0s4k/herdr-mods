@@ -319,7 +319,7 @@ export default class Linear extends View {
           .disabled(Boolean(this.capture || this.mapping || this.draft || this.launchId || this.launchHistory))
           .hover(s => s.bg(t.hover)).tooltip(`${this.service} connection`).accessibility_label(`${this.service} connection`)
           .on_click((_e, cx) => { this.setup = !this.setup; cx.notify(); })
-          .child(svg("mods/workspace-chrome-minimal/settings.svg").size(14)))
+          .child(svg("mods/workspace-chrome/settings.svg").size(14)))
         .child(this.button("linear-refresh", this.loading ? "Syncing…" : "Refresh", cx => this.refresh(cx), false, this.loading || Boolean(this.capture || this.mapping || this.draft || this.launchId || this.launchHistory)))
         .when(!this.embedded && !this.draft && !this.capture && !this.mapping, el => el.child(moveToPaneButton(this.provider, this.state(), t))));
     if (this.draft) return root.child(this.renderBatchDraft(t));

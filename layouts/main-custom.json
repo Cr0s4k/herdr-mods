@@ -5,7 +5,10 @@
       "children": [
         {
           "content": {
-            "mod": "workspace-chrome-minimal"
+            "mod": "sheet-side",
+            "props": {
+              "part": "top"
+            }
           },
           "id": "sidebar-top",
           "size": {
@@ -39,14 +42,14 @@
         },
         {
           "content": {
-            "mod": "workspace-chrome",
+            "mod": "sheet-side",
             "props": {
-              "footer": true
+              "part": "foot"
             }
           },
           "id": "sidebar-footer",
           "size": {
-            "px": 69
+            "px": 32
           },
           "type": "block"
         }

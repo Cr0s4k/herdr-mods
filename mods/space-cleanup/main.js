@@ -6,7 +6,7 @@ import { ink } from "./ui.js";
 import { STORE } from "./pipeline-model.js";
 import { USED, LEVEL, LEVELS, level, suggest } from "./model.js";
 
-const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+const MARK = { ansi6: "#1b8a7e", ansi3: "#c8653a", ansi4: "#3f74d9", ansi5: "#7461e0", ansi2: "#2f8f55", ansi1: "#c24f84" };
 const short = path => !path ? "" : path === home() ? "~" : path.startsWith(home() + "/") ? "~" + path.slice(home().length) : path;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 

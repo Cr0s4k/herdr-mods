@@ -59,5 +59,8 @@ mod: the clone still merges, but Herdr's new look lives in the replacement, so o
    paths rewritten to `mods/<ours>/`.
 2. Put our edits back beside Herdr's code. `git diff upstream HEAD -- mods/<ours>` lists them.
 3. Set `cloned_from` in its `mod.json` to the new mod and Herdr's version (`jq -S`).
+   In the layout, keep our block's `content` as it was: Herdr keys a mod's `localStorage` by mod
+   and props, so a block given the replacement's props (`"part": "spaces"`) starts with none of
+   the person's folds and choices. `spaces-pin` takes no props for this reason.
 4. Check the clone in Herdr as in step 4 above, then merge into `main` and run `./upgrade.sh`. It
    records the new original on `upstream` and keeps our folder as it is.

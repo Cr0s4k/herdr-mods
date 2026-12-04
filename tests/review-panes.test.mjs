@@ -132,7 +132,7 @@ source = (await readFile(new URL("../mods/tabs-show/sidebar.js", import.meta.url
 source = "const { layout, layoutOptions, run, setShared, shared, window } = globalThis.__reviewNative;\n" + source;
 Object.assign(globalThis.__reviewNative, await import("data:text/javascript," + encodeURIComponent(source)));
 source = (await readFile(new URL("../mods/tabs-show/main.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
-source = "const { View, div, svg, image, h_flex, Button, Scrollbar, ScrollHandle, spaces, panes, focused, run, theme, window, shared, setShared, layout, settings, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, resizeSidebar, hideSidebar, showSidebar, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
+source = "const { View, div, svg, image, h_flex, Button, Scrollbar, ScrollHandle, spaces, panes, focused, run, theme, window, shared, setShared, layout, settings, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
 const { default: Tabs } = await import("data:text/javascript," + encodeURIComponent(source));
 function setupTabs() {
   setup();
@@ -170,7 +170,7 @@ test("switching Sidebar button hides a sidebar on the rail, and puts a hidden on
   world.layoutOptions = { sidebar_button: "hide" };
   world.calls = [];
   tabs.render(cx);
-  assert.deepEqual(world.calls, [["layout.resize", { id: "sidebar", px: 300 }], ["layout.hide", { id: "sidebar" }], ["layout.show", { id: "sheet-left-margin" }]]);
+  assert.deepEqual(world.calls, [["layout.hide", { id: "sidebar" }], ["layout.show", { id: "sheet-left-margin" }], ["layout.resize", { id: "sidebar", px: 300 }]]);
   world.layout.children[1] = { id: "sidebar", hidden: true, size: { px: 300 } };
   world.layoutOptions = { sidebar_button: "rail" };
   world.calls = [];

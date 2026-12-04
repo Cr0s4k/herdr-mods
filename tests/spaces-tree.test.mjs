@@ -38,7 +38,8 @@ globalThis.__spacesNative = {
   theme: () => new Proxy({}, { get: (_, key) => key }),
   shared: k => sharedState.get(k), setShared: (k, v) => sharedState.set(k, v),
   props: () => world.menu, keys: () => [], closeOverlay: id => world.closed.push(id), openOverlay: options => world.opened.push(options),
-  window: () => ({ active: true, platform: "macos" }), layout: () => ({ id: "sidebar", size: { px: world.width } }),
+  window: () => ({ active: true, visible: true, platform: "macos" }), layout: () => ({ id: "sidebar", size: { px: world.width } }),
+  track: (...args) => globalThis.track(...args), checking: () => false, updates: () => ({ app: {} }), hc: async () => ({ code: 1 }), watchFolder: () => new Promise(() => {}), nextCommand: () => new Promise(() => {}),
   layoutOptions: () => world.layoutOptions,
 };
 let source = (await readFile(new URL("../mods/space-hide/state.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
@@ -68,10 +69,16 @@ const recent = await import("data:text/javascript," + encodeURIComponent(source)
 Object.assign(globalThis.__spacesNative, recent, { readTextFile: async () => "script", appHome: () => "/home", knownAgents: async () => world.known ?? [] });
 globalThis.__spacesNative.homeTab = (await import("../mods/space-home/model.js")).homeTab;
 Object.assign(globalThis.__spacesNative, await import("../mods/space-cleanup/model.js"));
-source = (await readFile(new URL("../mods/spaces-pin/main.js", import.meta.url), "utf8"))
-  .replace(/^import .*;\n/gm, "");
-source = "const { View, div, svg, v_flex, h_flex, ScrollHandle, spaces, machines, panes, terminals, run, theme, shared, setShared, window, layout, layoutOptions, AgentTree, branch, openOverlay, hiddenSpaces, expireSpaces, ink, watchMotion, nextCommand, spacePipeline, pipelineRow, openPipeline, taskStages, recentHeader, sessionRow, closedSessions, resumeArgs, readTextFile, appHome, knownAgents, spaceTerminals, terminalRow, touch, quietSpaces, TRACES, sessions, exec, homeTab, USED, touchUse } = globalThis.__spacesNative;\n" + source;
-const { default: Spaces } = await import("data:text/javascript," + encodeURIComponent(source));
+// Herdr's sheet-side modules, in import order; each one's imports come from the globals above.
+async function load(file) {
+  const text = await readFile(new URL(`../mods/spaces-pin/${file}`, import.meta.url), "utf8");
+  const names = [...text.matchAll(/^import \{([^}]*)\} from .*;$/gm)].flatMap(m => m[1].split(",").map(n => n.trim()).filter(Boolean));
+  const mod = await import("data:text/javascript," + encodeURIComponent(`const { ${names.join(", ")} } = globalThis.__spacesNative;\n` + text.replace(/^import .*;\n/gm, "")));
+  Object.assign(globalThis.__spacesNative, mod);
+  return mod;
+}
+for (const file of ["sidebar.js", "spaces.js", "menus.js", "agents.js"]) await load(file);
+const { default: Spaces } = await load("main.js");
 const { reduce, forgettable } = await import("../mods/pipeline/pipeline-model.js");
 source = (await readFile(new URL("../mods/pipeline-close/main.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
 source = `const { View, div, svg, v_flex, h_flex, run, props, shared, setShared, closeOverlay, theme } = globalThis.__spacesNative; const STORE = ${JSON.stringify(STORE)}, reduce = globalThis.__pipelineReduce, forgettable = globalThis.__pipelineForgettable;\n` + source;
@@ -110,12 +117,12 @@ test("the sidebar plus opens the space choices without starting a terminal", () 
 test("spaces show a color dot unless the layout's Space marks option asks for letters", () => {
   const view = setup();
   world.layoutOptions = {};
-  const mark = () => find(view.render(), "space-app").nodes[0].nodes.find(n => n.styles?.size?.[0] === 18);
+  const mark = () => find(view.render(), "space-app").nodes[0].nodes.find(n => n.styles?.w?.[0] === 15 || n.styles?.size?.[0] === 18);
   assert.deepEqual(mark().nodes[0].styles.size, [9]);
   assert.deepEqual(mark().nodes[0].styles.bg, ["ansi6"]);
   world.layoutOptions = { space_marks: "letter" };
   assert.equal(text(mark()), "A");
-  assert.deepEqual(mark().styles.bg, ["#22a99a"]);
+  assert.deepEqual(mark().styles.bg, ["#1b8a7e"]);
 });
 
 test("helpers start as the Helpers option says, and a fold or unfold the person made is kept", () => {
@@ -168,7 +175,7 @@ test("hidden subagents raise space urgency and the filter reveals their full anc
     { address: "quiet", parent: "one", state: "live", status: "working", program }];
   let root = view.render();
   assert.equal(find(root, "ag-child"), undefined);
-  assert.deepEqual(view.agents.summary(["app"]), { status: "blocked", count: 1, blocked: 1 });
+  assert.deepEqual(view.spaces.agents.summary(["app"]), { status: "blocked", count: 1, blocked: 1 });
   click(root, "space-fold-app");
   click(view.render(), "spaces-needs-you");
   root = view.render();
@@ -188,13 +195,13 @@ test("statuses appear on agents, space rows stay quiet, and completed subagents 
   click(view.render(), "space-fold-app");
   const root = view.render();
   assert.equal(find(root, "ag-one"), undefined);
-  assert.equal(view.agents.summary(["app"]).count, 1);
+  assert.equal(view.spaces.agents.summary(["app"]).count, 1);
   assert.equal(text(find(root, "space-app")).trim(), "A app");
   click(root, "space-fold-app");
   assert.equal(find(view.render(), "ag-one").styles.accessibility_label[0], "Task one, Done");
   world.agents[0].status = "idle";
   assert.equal(find(view.render(), "ag-one").styles.accessibility_label[0], "Task one, Idle");
-  assert.equal(view.agents.summary(["app"]).status, "idle");
+  assert.equal(view.spaces.agents.summary(["app"]).status, "idle");
 });
 
 test("agent pins reorder only their own space and status changes never reorder agents", () => {
@@ -216,8 +223,8 @@ test("kept subagents appear once, in their own space, and cyclic terminal metada
   const root = view.render();
   assert.equal(find(find(root, "space-tree-app"), "ag-child"), undefined);
   assert.ok(find(find(root, "space-tree-other"), "ag-child"));
-  assert.equal(view.agents.summary(["app"]).blocked, 0);
-  assert.ok(view.agents.descendants("cycle").length <= 1);
+  assert.equal(view.spaces.agents.summary(["app"]).blocked, 0);
+  assert.ok(view.spaces.agents.descendants("cycle").length <= 1);
 });
 
 test("named tabs win, path-like titles fall back to the program, and split agents have unique labels", () => {
@@ -225,17 +232,17 @@ test("named tabs win, path-like titles fall back to the program, and split agent
   world.spaces[0].tabs[0] = { id: "app-tab", name: "Review", named: true };
   world.agents = [agent("one", "app"), agent("split", "app"), agent("two", "other", "idle", { title: "/work/other" })];
   view.render();
-  assert.equal(view.agents.labels.get("one"), "Review · one");
-  assert.equal(view.agents.labels.get("split"), "Review · split");
-  assert.equal(view.agents.labels.get("two"), "Codex");
+  assert.equal(view.spaces.agents.labels.get("one"), "Review · one");
+  assert.equal(view.spaces.agents.labels.get("split"), "Review · split");
+  assert.equal(view.spaces.agents.labels.get("two"), "Codex");
 });
 
 test("worktrees fold under the checkout and retain pins and rail access without space status badges", () => {
   const view = setup();
   world.spaces = [space("app", true), space("worktree"), space("other")];
   world.agents = [agent("one", "app"), agent("two", "worktree", "blocked")];
-  view.shown.add("worktree");
-  view.git = {
+  view.spaces.shown.add("worktree");
+  view.spaces.git = {
     '[null,"/work/app"]': { repo: "repo", name: "app", branch: "main", linked: false },
     '[null,"/work/worktree"]': { repo: "repo", name: "app", branch: "feature", linked: true },
   };
@@ -251,8 +258,8 @@ test("worktrees fold under the checkout and retain pins and rail access without 
   assert.deepEqual(world.order, ["one", "two"]);
   world.width = 76; root = view.render();
   assert.ok(find(root, "space-worktree"));
-  assert.equal(text(find(root, "space-app")).trim(), "1");
-  assert.equal(text(find(root, "space-worktree")).trim(), "2");
+  assert.equal(text(find(root, "space-app")).trim(), "A");
+  assert.equal(text(find(root, "space-worktree")).trim(), "W");
   assert.ok(find(root, "spaces-expand-sidebar"));
   click(root, "spaces-expand-sidebar");
   assert.deepEqual(world.calls.at(-1), ["layout.resize", { id: "sidebar", px: 268 }]);
@@ -263,13 +270,13 @@ test("the active space is brought into view at its place among the list's own ch
   const scrolled = [];
   view.scroll = { scroll_to_item: i => scrolled.push(i) };
   world.spaces = [space("app"), space("worktree", true), space("other")];
-  view.shown.add("worktree");
-  view.git = {
+  view.spaces.shown.add("worktree");
+  view.spaces.git = {
     '[null,"/work/app"]': { repo: "repo", name: "app", branch: "main", linked: false },
     '[null,"/work/worktree"]': { repo: "repo", name: "app", branch: "feature", linked: true },
   };
   let root = view.render();
-  const list = () => find(root, "spaces-all-list");
+  const list = () => find(root, "sheet-spaces");
   assert.equal(list().styles.track_scroll[0], view.scroll);
   assert.deepEqual(scrolled, [0]); // A worktree is inside its checkout's tree.
   view.render();
@@ -289,7 +296,7 @@ test("a worktree terminal first in a space keeps the checkout's name and groups 
   world.spaces = [app];
   world.agents = [agent("task", "app", "working", { tab: "task-tab" }), agent("main", "app")];
   world.panes = [{ pane: "pipe-pane", tab: "pipe-tab", mod: "pipeline" }, { pane: "task-pane", tab: "task-tab", cwd: "/wt/t-4-fix-8a32" }, { pane: "main-pane", tab: "app-tab", cwd: "/work/app" }];
-  view.git = {
+  view.spaces.git = {
     '[null,"/wt/t-4-fix-8a32"]': { repo: "repo", name: "app", branch: "t-4-fix", top: "/wt/t-4-fix-8a32", linked: true },
     '[null,"/work/app"]': { repo: "repo", name: "app", branch: "main", top: "/work/app", linked: false },
   };
@@ -326,7 +333,7 @@ test("a space keeps the name and folder it first has outside home, whatever its 
   const app = { ...space("app", true), name: "~", folder: "/home/me" };
   world.spaces = [app]; world.agents = [];
   world.panes = [{ pane: "p", tab: "app-tab", cwd: "/home/me" }];
-  view.git = { '[null,"/home/me"]': null, '[null,"/work/app/src"]': { repo: "app-repo", name: "app", branch: "main", top: "/work/app", linked: false },
+  view.spaces.git = { '[null,"/home/me"]': null, '[null,"/work/app/src"]': { repo: "app-repo", name: "app", branch: "main", top: "/work/app", linked: false },
     '[null,"/work/app"]': { repo: "app-repo", name: "app", branch: "main", top: "/work/app", linked: false },
     '[null,"/work/else"]': { repo: "else-repo", name: "else", branch: "dev", top: "/work/else", linked: false } };
   view.render();
@@ -360,9 +367,9 @@ test("the attention filter reveals folded remote machines without saving new fol
   const view = setup();
   world.spaces.push({ ...space("vps/app"), machine: "vps" });
   world.agents.push(agent("vps/remote", "vps/app", "blocked"));
-  view.shown.add("vps/app");
-  view.machines = [{ name: "vps", state: "connected" }];
-  view.folded.add("vps");
+  view.spaces.shown.add("vps/app");
+  view.spaces.machines = [{ name: "vps", state: "connected" }];
+  view.spaces.folded.add("vps");
   let root = view.render();
   assert.ok(find(root, "machine-vps"));
   assert.equal(find(root, "ag-vps/remote"), undefined);
@@ -373,7 +380,7 @@ test("the attention filter reveals folded remote machines without saving new fol
   assert.deepEqual(world.calls, [["pane.focus", { pane: "vps/remote-pane" }]]);
   click(root, "spaces-needs-you");
   assert.equal(find(view.render(), "ag-vps/remote"), undefined);
-  assert.ok(view.folded.has("vps"));
+  assert.ok(view.spaces.folded.has("vps"));
 });
 
 test("the hover focus button selects its own space without dragging or changing pins", () => {
@@ -396,7 +403,7 @@ test("the hover focus button selects its own space without dragging or changing 
   assert.equal(sharedState.get("spaces.focus"), "other");
   assert.deepEqual(world.calls, [["space.select", { id: "other" }]]);
   assert.deepEqual(sharedState.get("space.pinned"), ["app"]);
-  assert.equal(view.pressed, null);
+  assert.equal(view.spaces.pressed, null);
   assert.ok(find(view.render(), "spaces-focus-view"));
 });
 
@@ -426,13 +433,13 @@ test("a stale focus menu never selects an unrelated space", () => {
 test("focus shows only that space's agents while keeping the original list mounted for scroll restoration", () => {
   const view = setup();
   click(view.render(), "space-fold-app");
-  view.attention = true;
+  view.spaces.attention = true;
   const savedFolds = preferences.get("spaces.expanded");
-  const before = find(view.render(), "spaces-all-list");
+  const before = find(view.render(), "sheet-spaces");
   sharedState.set("spaces.focus", "app");
   const root = view.render(), focus = find(root, "spaces-focus-view");
   assert.ok(find(root, "spaces-all-view").styles.invisible);
-  assert.equal(find(root, "spaces-all-list").styles.id[0], before.styles.id[0]);
+  assert.equal(find(root, "sheet-spaces").styles.id[0], before.styles.id[0]);
   assert.ok(find(focus, "focus-ag-one")); // Focus ignores the full tree's folds and filter.
   assert.equal(find(focus, "focus-ag-two"), undefined);
   assert.equal(find(focus, "space-app"), undefined);
@@ -444,7 +451,7 @@ test("focus shows only that space's agents while keeping the original list mount
   assert.equal(find(restored, "spaces-focus-view"), undefined);
   assert.equal(find(restored, "spaces-all-view").styles.invisible, undefined);
   assert.equal(preferences.get("spaces.expanded"), savedFolds);
-  assert.equal(view.attention, true);
+  assert.equal(view.spaces.attention, true);
 });
 
 test("focus stays on its chosen space when agents finish or another space becomes active", () => {
@@ -515,7 +522,7 @@ test("hover hide precedes the pin and opens choices without selecting, dragging 
   const actionCx = { ...cx, stop_propagation() { stopped++; } };
   button.handlers["mouse_down-left"]({}, actionCx); button.handlers["mouse_up-left"]({}, actionCx);
   button.handlers.click({}, actionCx);
-  assert.equal(stopped, 3); assert.equal(view.pressed, null);
+  assert.equal(stopped, 3); assert.equal(view.spaces.pressed, null);
   assert.deepEqual(world.calls, []);
   assert.deepEqual(sharedState.get("space.pinned"), ["app"]);
   assert.deepEqual(world.opened[0].props, { id: "app" });
@@ -566,8 +573,8 @@ test("the existing timer expires deadlines and returns spaces without a user act
 
 test("hidden checkout roots promote visible worktrees and hidden children leave their checkout visible", () => {
   const view = setup(); world.spaces = [{ ...space("app", true), named: true }, { ...space("worktree"), named: true }];
-  world.agents = [agent("one", "app"), agent("two", "worktree")]; view.shown.add("worktree");
-  view.git = { '[null,"/work/app"]': { repo: "repo", name: "app", branch: "main", linked: false },
+  world.agents = [agent("one", "app"), agent("two", "worktree")]; view.spaces.shown.add("worktree");
+  view.spaces.git = { '[null,"/work/app"]': { repo: "repo", name: "app", branch: "main", linked: false },
     '[null,"/work/worktree"]': { repo: "repo", name: "app", branch: "feature", linked: true } };
   hideState.hideSpace("app", Date.now() + 60000);
   let root = view.render(); assert.ok(find(root, "space-worktree")); assert.ok(find(root, "ag-two"));
@@ -622,26 +629,26 @@ test("the shipped custom layout mounts a single list and keeps the agent panel o
 
 test("the sidebar walks spaces and agents with the keyboard", () => {
   const view = setup();
-  view.keyboard = true;
+  view.spaces.keyboard = true;
   view.render();
-  const key = (k) => view.key({ key: k, modifiers: {} }, cx);
+  const key = (k) => view.spaces.key({ key: k, modifiers: {} }, cx);
   world.calls = [];
   key("down");
-  assert.equal(view.cursor, "space:app");
+  assert.equal(view.spaces.cursor, "space:app");
   key("down");
-  assert.equal(view.cursor, "agent:one");
+  assert.equal(view.spaces.cursor, "agent:one");
   key("enter");
   assert.deepEqual(world.calls, [["pane.focus", { pane: "one-pane" }]]);
   key("left");
-  assert.equal(view.cursor, "space:app");
+  assert.equal(view.spaces.cursor, "space:app");
   key("end");
-  assert.equal(view.cursor, "recent:other", "the Recent row closes each space's list");
+  assert.equal(view.spaces.cursor, "recent:other", "the Recent row closes each space's list");
   key("enter");
-  assert.ok(view.recentOpen.has("other"));
+  assert.ok(view.spaces.recentOpen.has("other"));
   key("enter");
-  assert.ok(!view.recentOpen.has("other"));
+  assert.ok(!view.spaces.recentOpen.has("other"));
   key("up");
-  assert.equal(view.cursor, "agent:two");
+  assert.equal(view.spaces.cursor, "agent:two");
   key("up");
   world.calls = [];
   key("enter");
@@ -649,9 +656,9 @@ test("the sidebar walks spaces and agents with the keyboard", () => {
   key("p");
   assert.deepEqual(sharedState.get("space.pinned"), ["other"]);
   view.render();
-  assert.equal(view.nav[0].key, "space:other");
+  assert.equal(view.spaces.nav[0].key, "space:other");
   key("escape");
-  assert.equal(view.keyboard, false);
+  assert.equal(view.spaces.keyboard, false);
   assert.deepEqual(world.calls.at(-1), ["pane.go", { direction: "right" }]);
 });
 
@@ -757,14 +764,14 @@ test("use is recorded for the shown space and working agents, not for a space le
   world.spaces = [space("app", true), space("other"), space("busy")];
   world.panes = [{ pane: "b", tab: "busy-tab", terminal: "t1", status: "working" }];
   const start = Date.now();
-  view.used = { app: start - 7200000, other: start - 7200000, busy: start - 7200000 };
-  view.checkNew(cx);
-  assert.ok(view.used.app >= start);
-  assert.ok(view.used.busy >= start);
-  assert.equal(view.used.other, start - 7200000);
-  assert.deepEqual(JSON.parse(preferences.get("spaces.lastUsed")), view.used);
+  view.spaces.used = { app: start - 7200000, other: start - 7200000, busy: start - 7200000 };
+  view.spaces.checkNew(cx);
+  assert.ok(view.spaces.used.app >= start);
+  assert.ok(view.spaces.used.busy >= start);
+  assert.equal(view.spaces.used.other, start - 7200000);
+  assert.deepEqual(JSON.parse(preferences.get("spaces.lastUsed")), view.spaces.used);
   const restored = new Spaces(); restored.init({}, cx);
-  assert.deepEqual(restored.used, view.used);
+  assert.deepEqual(restored.spaces.used, view.spaces.used);
 });
 
 test("tidy puts the most recently used spaces first, pinned ones within the pins, and folds those unused for an hour", () => {
@@ -772,15 +779,15 @@ test("tidy puts the most recently used spaces first, pinned ones within the pins
   world.spaces = [space("old"), space("pinned"), space("kept"), space("app", true), space("stale"), space("recent")];
   world.agents = [agent("one", "old"), agent("two", "recent"), agent("three", "pinned")];
   sharedState.set("space.pinned", ["pinned", "kept"]);
-  for (const w of world.spaces) view.shown.add(w.id);
+  for (const w of world.spaces) view.spaces.shown.add(w.id);
   view.render();
   world.calls = [];
   world.spaces = [space("pinned"), space("kept"), space("old"), space("app", true), space("stale"), space("recent")];
   const now = Date.now(), long = now - 2 * 3600000;
-  view.used = { old: long, pinned: long, kept: now, app: long, stale: long - 1000, recent: now - 600000 };
+  view.spaces.used = { old: long, pinned: long, kept: now, app: long, stale: long - 1000, recent: now - 600000 };
   click(view.render(), "spaces-tidy");
   assert.deepEqual(world.calls, [["space.move", { id: "kept", index: 1 }], ["space.move", { id: "app", index: 3 }], ["space.move", { id: "recent", index: 4 }]]);
-  assert.deepEqual(view.ordered().map(r => r.w.id), ["kept", "pinned", "app", "recent", "old", "stale"]);
+  assert.deepEqual(view.spaces.ordered(world.spaces, []).map(r => r.w.id), ["kept", "pinned", "app", "recent", "old", "stale"]);
   let root = view.render();
   assert.equal(find(root, "ag-one"), undefined);
   assert.equal(find(root, "ag-three"), undefined);
@@ -788,7 +795,7 @@ test("tidy puts the most recently used spaces first, pinned ones within the pins
   assert.equal(world.calls.length, 3);
   world.spaces = [space("kept"), space("pinned"), space("app", true), space("recent"), space("old"), space("stale")];
   view.render();
-  assert.equal(view.tidying, null);
+  assert.equal(view.spaces.tidying, null);
   world.calls = [];
   click(view.render(), "spaces-tidy");
   assert.deepEqual(world.calls, []);
@@ -798,18 +805,18 @@ test("a space first seen takes its last use from its folder, and one made while 
   const view = setup(), jobs = [], asked = [];
   const running = { ...cx, spawn: fn => jobs.push(fn(cx)) };
   world.exec = async (cmd, args) => { asked.push([cmd, args.slice(3)]); return { code: 0, stdout: "1700000000\n" }; };
-  view.git = { [JSON.stringify([null, "/work/app"])]: null, [JSON.stringify([null, "/work/other"])]: null };
-  view.used = { app: 5 };
-  view.seed(world.spaces, [], running);
+  view.spaces.git = { [JSON.stringify([null, "/work/app"])]: null, [JSON.stringify([null, "/work/other"])]: null };
+  view.spaces.used = { app: 5 };
+  view.spaces.seed(world.spaces, [], running);
   await Promise.all(jobs);
   assert.deepEqual(asked, [["sh", ["/work/other", "-work-other"]]]);
-  assert.deepEqual(view.used, { app: 5, other: 1700000000000 });
+  assert.deepEqual(view.spaces.used, { app: 5, other: 1700000000000 });
   world.spaces = [...world.spaces, space("made")];
-  view.git[JSON.stringify([null, "/work/made"])] = null;
-  view.born.made = Date.now();
-  view.seed(world.spaces, [], running);
+  view.spaces.git[JSON.stringify([null, "/work/made"])] = null;
+  view.spaces.born.made = Date.now();
+  view.spaces.seed(world.spaces, [], running);
   assert.equal(asked.length, 1);
-  assert.ok(view.used.made >= view.born.made);
+  assert.ok(view.spaces.used.made >= view.spaces.born.made);
 });
 
 test("a space lists its folder's closed conversations under Recent and resumes one in a new tab", async () => {
@@ -832,7 +839,7 @@ test("a space lists its folder's closed conversations under Recent and resumes o
   find(root, "recent-app").handlers.click({}, spawning);
   await Promise.all(jobs);
   assert.equal(world.read[0], "python3");
-  assert.equal(world.read[1].cwd, view.folder(world.spaces.find(s => s.id === "app")).cwd);
+  assert.equal(world.read[1].cwd, view.spaces.folder(world.spaces.find(s => s.id === "app")).cwd);
   root = view.render();
   assert.match(text(find(root, "session-o1")), /Review PR 12.*2h/);
   assert.deepEqual(find(root, "session-o1").nodes[0].styles.w, [14], "each conversation carries its agent's icon");
@@ -843,7 +850,7 @@ test("a space lists its folder's closed conversations under Recent and resumes o
   await Promise.all(jobs);
   assert.deepEqual(world.calls, [["tab.new", { space: "app", folder: world.read[1].cwd, argv: ["opencode", "--session", "ses_1".replace("ses_1", "o1")], name: "Review PR 12" }]]);
   assert.equal(find(view.render(), "session-o1"), undefined, "a resumed conversation is an agent now");
-  view.recent.app.rows = [];
+  view.spaces.recent.app.rows = [];
   assert.match(text(find(view.render(), "recent-empty-app")), /No closed conversations here/);
   sharedState.set("features", { recent: false });
   assert.equal(find(view.render(), "recent-app"), undefined);
@@ -914,19 +921,19 @@ test("the broom suggests a cleanup of every space, C one space's, and the sideba
   const view = setup();
   click(view.render(), "spaces-cleanup");
   assert.deepEqual(world.opened, [{ mod: "space-cleanup", kind: "dialog", width: 760, height: 560, props: {} }]);
-  view.keyboard = true;
+  view.spaces.keyboard = true;
   view.render();
-  view.key({ key: "down", modifiers: {} }, cx);
-  view.key({ key: "c", modifiers: {} }, cx);
+  view.spaces.key({ key: "down", modifiers: {} }, cx);
+  view.spaces.key({ key: "c", modifiers: {} }, cx);
   assert.deepEqual(world.opened[1].props, { space: "app" });
   world.spaces = [{ ...space("app", true), tabs: [{ id: "app-tab", name: "1", named: false, active: true }] }, space("other")];
   world.panes = [{ pane: "s", tab: "app-tab", terminal: "t1" }, { pane: "w", tab: "other-tab", terminal: "t2", status: "working" }, { pane: "q", tab: "other-tab", terminal: "t3" }];
   const start = Date.now();
-  view.checkNew(cx);
+  view.spaces.checkNew(cx);
   const used = sharedState.get("cleanup.used");
   assert.deepEqual(Object.keys(used).sort(), ["t1", "t2"]);
   assert.ok(used.t1 >= start && used.t2 >= start);
-  view.checkNew(cx);
+  view.spaces.checkNew(cx);
   assert.equal(sharedState.get("cleanup.used"), used);
 });
 

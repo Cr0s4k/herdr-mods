@@ -72,7 +72,7 @@ test("Pipeline commands go through the tab bar, and Pipeline handles each of the
 
 test("the sidebar's own commands are the ones it listens for", async () => {
   setup();
-  const sidebar = await readFile(new URL("../mods/spaces-pin/main.js", import.meta.url), "utf8");
+  const sidebar = await readFile(new URL("../mods/spaces-pin/spaces.js", import.meta.url), "utf8");
   for (const e of more().filter(e => e.name.startsWith("spaces-pin."))) {
     const command = e.name.slice("spaces-pin.".length);
     assert.ok(sidebar.includes(`command === "${command}"`) || sidebar.includes(`command !== "${command}"`), e.name);

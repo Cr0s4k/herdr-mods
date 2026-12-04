@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { Button, h_flex, Scrollbar, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, checking, run, openOverlay, theme, window, shared, setShared, layout, settings, nextCommand } from "herdr";
-import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, resizeSidebar, hideSidebar, showSidebar } from "./sidebar.js";
+import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 import { track } from "./usage.js";
 import { ReviewPanes } from "./review.js";
 import { GitHubRepo, repositoryContext } from "./github.js";
@@ -150,11 +150,6 @@ export default class Tabs extends View {
       .child(div().flex_none().opacity(c.active ? 1 : 0.6).child(svg("mods/space-home/home.svg").size(14)));
   }
 
-  restoreSidebar(sidebar) {
-    if (!expanded(sidebar?.size?.px ?? DEFAULT_SIDEBAR_WIDTH)) resizeSidebar(shared("sidebar.width") ?? DEFAULT_SIDEBAR_WIDTH);
-    showSidebar();
-  }
-
   savePanel(space, value) {
     const panels = savedPanels();
     if (checking() || panels[space] === value) return;
@@ -183,18 +178,19 @@ export default class Tabs extends View {
     this.showPanel(value, cx);
   }
 
-  // Our sidebar mods keep sidebar.width and sidebar.collapsed, so a switch of Sidebar button goes through them.
   syncSidebar(sidebar) {
     const previous = this.sidebarMode;
     const mode = this.sidebarMode = sidebarMode();
-    if (!sidebar || previous === undefined || previous === mode) return;
+    if (!sidebar) return;
 
-    if (mode === "hide" && !sidebar.hidden && !expanded(sidebar.size?.px ?? DEFAULT_SIDEBAR_WIDTH)) {
-      setShared("sidebar.collapsed", false);
-      resizeSidebar(shared("sidebar.width") ?? DEFAULT_SIDEBAR_WIDTH);
-      hideSidebar();
-    } else if (mode === "rail" && sidebar.hidden) {
-      setShared("sidebar.collapsed", true);
+    const width = sidebar.size?.px ?? DEFAULT_SIDEBAR_WIDTH;
+    // Only on a switch from rail, or while hidden: a visible sidebar being dragged narrow is the user's.
+    if (mode === "hide" && !expanded(width) && (previous === "rail" || sidebar.hidden)) {
+      if (previous === "rail" && !sidebar.hidden) hideSidebar();
+      const remembered = shared(sidebarWidthKey());
+      resizeSidebar(expanded(remembered) ? remembered : DEFAULT_SIDEBAR_WIDTH);
+    } else if (mode === "rail" && previous === "hide" && sidebar.hidden) {
+      if (expanded(width)) setShared(sidebarWidthKey(), width);
       resizeSidebar(railWidth());
       showSidebar();
     }
@@ -259,6 +255,7 @@ export default class Tabs extends View {
     const active = shown.findIndex(tab => tab.active);
     const selected = shown[active]?.id;
     const root = layout(), sidebar = findNode(root, SIDEBAR.id), w = window();
+    rememberWidth(root, sidebar);
     this.syncSidebar(sidebar);
     // With the sidebar gone the sheet would touch the window's edge: give it the same margin as on the right.
     const leftMargin = findNode(root, "sheet-left-margin");
@@ -422,7 +419,7 @@ export default class Tabs extends View {
         .child(Button.new("restore-sidebar").size(28).flex_none().flex().items_center().justify_center().rounded(6)
           .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).focus(s => s.bg(t.selected))
           .accessibility_label("Show sidebar").tooltip("Show sidebar").on_mouse_down("left", stop)
-          .on_click(() => this.restoreSidebar(sidebar)).child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
+          .on_click(toggleSidebar).child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
       .child(div().relative().flex_initial().min_w(0).h_full()
         .child(h_flex().id("tab-scroll").h_full().items_end().overflow_x_scroll().track_scroll(this.scroll)
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
