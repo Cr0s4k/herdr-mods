@@ -63,7 +63,8 @@ if git merge-base --is-ancestor upstream main; then
 fi
 
 base="$(git merge-base HEAD upstream)"
-git merge -q --no-ff --no-commit upstream -m "Merge Herdr $version originals into the clones" || true
+# Snapshots keep each file at its path, so a "rename" is only two similar icons in different mods.
+git merge -q --no-ff --no-commit -X no-renames upstream -m "Merge Herdr $version originals into the clones" || true
 git rev-parse -q --verify MERGE_HEAD >/dev/null || { echo "The merge didn't start; nothing changed."; exit 1; }
 
 # A clone that now copies a different shipped mod has no base for it on upstream: keep ours whole.
