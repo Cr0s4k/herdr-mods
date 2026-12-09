@@ -26,7 +26,7 @@ Real runs, sped up, on a throwaway repository: Pipeline first, then a few second
 | **Watchers** | Get told when a pull request is reviewed, checked or merged, or when a shell command succeeds. | [watchers.md](docs/features/watchers.md) |
 | **Loops** | Lists Codex, Claude and OpenCode `/goal` goals and Claude's scheduled `/loop` tasks. | [loops.md](docs/features/loops.md) |
 | **Skills** | A searchable inventory of the agent skills available in a folder and on the machine. | [skills.md](docs/features/skills.md) |
-| **Tab bar** | A GitHub button for the current project, and on/off switches for most of the above. | [tab-bar.md](docs/features/tab-bar.md) |
+| **Tab bar** | A GitHub button for the current project, on/off switches for most of the above, and a notice when a Herdr update leaves the clones behind. | [tab-bar.md](docs/features/tab-bar.md) |
 | **Command palette** | `cmd-shift-p` lists the panels, Pipeline, review and space actions beside Herdr's own commands. | [palette.md](docs/features/palette.md) |
 
 ## Install
@@ -127,7 +127,7 @@ the working notes agents follow in this repository; they are useful to people to
 | `mods/files-pane/`, `mods/show-pane/`, `mods/loops-pane/` | Normal pane versions of the existing panels, sharing their views through symlinks |
 | `mods/tabs-show/panel-actions.js` | Shared Move to pane action and keyboard-focus handling |
 | `mods/pane-titles/` | Herdr's sheet pane header (`sheet-pane`), cloned, with readable titles for panel panes and the Git summary for review panes |
-| `mods/tabs-show/` | Herdr's sheet tab bar (`sheet-tabs`), cloned, with the Home tab, GitHub, Pipeline, feature toggles, Changes + terminal and our panels' buttons; they drop to icons when the row is short of room |
+| `mods/tabs-show/` | Herdr's sheet tab bar (`sheet-tabs`), cloned, with the Home tab, GitHub, Pipeline, feature toggles, Changes + terminal and our panels' buttons, and an Upgrade clones notice when a Herdr update leaves the clones behind; they drop to icons when the row is short of room |
 | `mods/loops/` | Codex, Claude and OpenCode goals and scheduled loops panel, with Python readers |
 | `mods/skills/`, `mods/skills-pane/` | Skills inventory and reader, with shared-file deduplication, scope and agent filters, and a normal pane view |
 | `mods/brief/`, `mods/brief-pane/` | Since you left: per-space activity, persistent handoffs, unread history and pane view |

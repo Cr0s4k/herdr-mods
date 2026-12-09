@@ -53,7 +53,7 @@ bound that key in that section or gave the action a key already (`scripts/keys.s
   shipped mods and layout (`palette-plus` clones `frame/palette`, which `upgrade.sh` also reads).
   The `upstream` branch holds Herdr's originals of them, one commit per Herdr version, so
   `git diff upstream main -- <path>` shows only our changes. When Herdr updates
-  (`./install.sh` lists clones behind it), follow `skills/herdr-mods-upgrade/SKILL.md`.
+  (`./install.sh` lists clones behind it, and the tab bar shows Upgrade clones), follow `skills/herdr-mods-upgrade/SKILL.md`.
 - In a clone, keep Herdr's functions where they are and add ours beside them; edit Herdr's lines
   only where the feature needs it. Merges of new Herdr versions stay clean that way.
 - After cloning another shipped mod (with `cloned_from` in its `mod.json`), or moving a clone to

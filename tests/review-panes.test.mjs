@@ -120,7 +120,8 @@ Object.assign(globalThis.__reviewNative, {
   theme: () => new Proxy({}, { get: (_, key) => key }),
   BriefTracker: class { start() {} observe() {} },
   LaunchTracker: class { start() {} },
-  WatchersTracker: class { start() {} }, WATCHERS: "watchers.items", watching: () => [],
+  WatchersTracker: class { start() {} },
+  ClonesTracker: class { start() {} notice() { return world.clones ?? null; } upgrade() { world.calls.push(["upgrade"]); } }, WATCHERS: "watchers.items", watching: () => [],
   PipelineTracker: class { start() {} }, PIPELINES: "pipeline.prototype.v1", ...await import("../mods/pipeline/pipeline-model.js").then(({ pipelineId, spaceKey }) => ({ pipelineId, spaceKey })),
   ACTIVITY: "brief.activity", REPORTS: "brief.reports", entriesFor: () => [], unreadFor: () => [], receipt: id => `brief.read.${id}`,
   checking: () => false, ...await import("../mods/space-home/model.js").then(({ homeTabs, upkeep }) => ({ homeTabs, upkeep })),
@@ -133,7 +134,7 @@ source = (await readFile(new URL("../mods/tabs-show/sidebar.js", import.meta.url
 source = "const { layout, layoutOptions, run, setShared, shared, window } = globalThis.__reviewNative;\n" + source;
 Object.assign(globalThis.__reviewNative, await import("data:text/javascript," + encodeURIComponent(source)));
 source = (await readFile(new URL("../mods/tabs-show/main.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
-source = "const { View, div, svg, image, h_flex, v_flex, Button, ScrollHandle, props, closeOverlay, PathBuilder, Background, spaces, panes, focused, run, theme, window, shared, setShared, layout, settings, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
+source = "const { View, div, svg, image, h_flex, v_flex, Button, ScrollHandle, props, closeOverlay, PathBuilder, Background, spaces, panes, focused, run, theme, window, shared, setShared, layout, settings, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, ClonesTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
 const { default: Tabs } = await import("data:text/javascript," + encodeURIComponent(source));
 function setupTabs() {
   setup();
@@ -314,6 +315,19 @@ test("with Home switched off its tab closes wherever the space has another tab",
   world.calls = [];
   tabs.render(cx);
   assert.deepEqual(world.calls, [], "a space's last tab stays: closing it would close the space");
+});
+
+test("clones behind Herdr show an Upgrade clones button that starts the upgrade", () => {
+  const tabs = setupTabs();
+  assert.equal(find(tabs.render(cx), "upgrade-clones"), undefined);
+  world.clones = "2 clones of Herdr's mods are from Herdr 0.1.20; Herdr is 0.1.21.";
+  const button = find(tabs.render(cx), "upgrade-clones");
+  assert.match(text(button), /Upgrade clones/);
+  assert.equal(button.styles.tooltip[0], world.clones);
+  world.calls = [];
+  button.handlers.click({}, cx);
+  assert.deepEqual(world.calls, [["upgrade"]]);
+  world.clones = null;
 });
 
 test("the tab bar's tools drop their labels before any tab scrolls out of view, and keep them dropped", () => {

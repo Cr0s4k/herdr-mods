@@ -15,6 +15,7 @@ import { ACTIVITY, REPORTS, entriesFor, unreadFor, receipt } from "./model.js";
 import { brighter, spin, watchMotion } from "./ui.js";
 import { popupSize as togglesSize } from "./toggles.js";
 import { homeTabs, upkeep } from "./home-model.js";
+import { ClonesTracker } from "./clones.js";
 
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
@@ -95,6 +96,8 @@ export default class Tabs extends View {
     this.pipeline.start(cx);
     this.watchers = new WatchersTracker();
     this.watchers.start(cx);
+    this.clones = new ClonesTracker();
+    this.clones.start(cx);
     cx.spawn(async cx => {
       for (;;) {
         const command = await nextCommand();
@@ -375,7 +378,8 @@ export default class Tabs extends View {
       ["plane", "Tasks", "mods/plane/plane.svg"],
       ["brief", unread ? `Brief (${unread})` : "Brief", "mods/brief/brief.svg"],
     ].filter(Boolean);
-    const labelled = ["GitHub", "Pipeline", null, ...(enabled.includes("changes") ? [reviewLabel] : []), ...panelList.map(([, name]) => name)];
+    const behind = this.clones.notice();
+    const labelled = [...(behind ? ["Upgrade clones"] : []), "GitHub", "Pipeline", null, ...(enabled.includes("changes") ? [reviewLabel] : []), ...panelList.map(([, name]) => name)];
     // Keep room for the active tab before giving any of it to the panels.
     const panelWidths = this.toolWidths.labels ?? guessWidth(labelled, true);
     const iconWidths = this.toolWidths.icons ?? guessWidth(labelled, false);
@@ -503,6 +507,10 @@ export default class Tabs extends View {
       .child(svg("mods/pipeline/pipeline.svg").size(14)).when(panelLabels, el => el.child("Pipeline"))
       .when(questions > 0, el => el.child(div().px(5).h(18).rounded(4).bg(t.blocked + "26").text_color(t.blocked).text_size(11).font_semibold()
         .flex().items_center().child(panelLabels ? `Needs you ${questions}` : `${questions}`)));
+    const clonesButton = Button.new("upgrade-clones").h(28).px(9).mr(4).gap(6).flex_none().flex().items_center().rounded(7)
+      .text_size(12.5).bg(t.blocked + "26").text_color(t.blocked).tooltip(behind ?? "").accessibility_label(`Upgrade clones. ${behind ?? ""}`)
+      .hover(el => el.bg(t.blocked + "40")).on_mouse_down("left", stop).on_click(() => { track("clones", "upgrade"); this.clones.upgrade(); })
+      .child(svg("mods/tabs-show/upgrade.svg").size(14)).when(panelLabels, el => el.child("Upgrade clones"));
     const toolsMode = panelLabels ? "labels" : "icons";
     const windowIcon = name => svg(`mods/tabs/win-${name}.svg`).size(windows && !compact ? 16 : 14);
     const captionSize = compact ? 20 : windows ? 28 : 22;
@@ -539,6 +547,7 @@ export default class Tabs extends View {
             this.toolWidths[toolsMode] = px;
             cx.notify();
           })
+          .when(Boolean(behind), el => el.child(clonesButton))
           .child(githubButton)
           .child(pipelineButton)
           .child(togglesButton)
