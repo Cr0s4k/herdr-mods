@@ -104,6 +104,7 @@ export default class Tabs extends View {
         if (command === "review") { track("review-panes", "open"); this.review.open(cx); }
         else if (command === "github") track("github", "open"), this.github.open(cx, repositoryContext(spaces(), panes(), focused()), window()?.platform);
         else if (command === "pipeline") this.openPipeline();
+        else if (command === "upgrade-clones") { track("clones", "upgrade"); this.clones.upgrade(cx); }
         else if (command.startsWith("pipeline-")) this.pipelineCommand(command.slice("pipeline-".length), cx);
         else if ((command === "loops" || command === "skills" || command === "watchers") && shared("features")?.[command] === false) continue;
         else if (command === "watch-pr" && shared("features")?.watchers === false) continue;
@@ -509,7 +510,7 @@ export default class Tabs extends View {
         .flex().items_center().child(panelLabels ? `Needs you ${questions}` : `${questions}`)));
     const clonesButton = Button.new("upgrade-clones").h(28).px(9).mr(4).gap(6).flex_none().flex().items_center().rounded(7)
       .text_size(12.5).bg(t.blocked + "26").text_color(t.blocked).tooltip(behind ?? "").accessibility_label(`Upgrade clones. ${behind ?? ""}`)
-      .hover(el => el.bg(t.blocked + "40")).on_mouse_down("left", stop).on_click(() => { track("clones", "upgrade"); this.clones.upgrade(); })
+      .hover(el => el.bg(t.blocked + "40")).on_mouse_down("left", stop).on_click((_e, cx) => { track("clones", "upgrade"); this.clones.upgrade(cx); })
       .child(svg("mods/tabs-show/upgrade.svg").size(14)).when(panelLabels, el => el.child("Upgrade clones"));
     const toolsMode = panelLabels ? "labels" : "icons";
     const windowIcon = name => svg(`mods/tabs/win-${name}.svg`).size(windows && !compact ? 16 : 14);

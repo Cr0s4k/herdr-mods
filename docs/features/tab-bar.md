@@ -6,7 +6,8 @@ After Herdr updates, **Upgrade clones** appears before GitHub while any clone of
 layout (a `mod.json` or layout with `cloned_from`) was made from another Herdr version than the
 one running. Its tooltip says how many and from which version. A click opens a tab in the
 herdr-mods folder with Claude running `/herdr-mods-upgrade`; `./upgrade.sh` there does the same
-merge by hand. The button goes once the merged clones are installed.
+merge by hand, and **Upgrade clones** in the command palette starts it at any time. The button
+goes within half a minute of the merged clones being installed.
 
 ## GitHub
 
