@@ -20,6 +20,7 @@ import { homeTabs, upkeep } from "./home-model.js";
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
 const TAB_HEIGHT = 35;
+const TOOLS_GAP = 10;
 
 // A tab Herdr named (unnamed, or after its program) follows its agent's live
 // title, as the agents list does; a name the person gave stays.
@@ -378,9 +379,13 @@ export default class Tabs extends View {
     // Keep room for the active tab before giving any of it to the panels.
     const panelWidths = this.toolWidths.labels ?? guessWidth(labelled, true);
     const iconWidths = this.toolWidths.icons ?? guessWidth(labelled, false);
-    const panelLabels = tabRoom >= 110 + panelWidths;
-    const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
-    const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
+    // Labels go before any tab is scrolled out of view. Measured tabs decide, not whether some
+    // are hidden now: that would bring the labels back as soon as dropping them made room.
+    const measured = shown.map(tab => this.widths.get(tab.id));
+    const allTabs = measured.includes(undefined) ? 0 : measured.reduce((sum, width) => sum + width, 0);
+    const panelLabels = tabRoom >= Math.max(110, allTabs) + TOOLS_GAP + panelWidths;
+    const panelIcons = panelLabels || tabRoom >= 110 + TOOLS_GAP + iconWidths;
+    const tabWidth = tabRoom - (panelLabels ? panelWidths + TOOLS_GAP : panelIcons ? iconWidths + TOOLS_GAP : 0);
     const narrowTab = tabWidth < 145;
 
     const stop = (_e, cx) => cx.stop_propagation();
@@ -527,7 +532,7 @@ export default class Tabs extends View {
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
-        .when(panelIcons, el => el.child(h_flex().id("tab-tools").flex_none().items_center()
+        .when(panelIcons, el => el.child(h_flex().id("tab-tools").ml(TOOLS_GAP).flex_none().items_center()
           .on_size_change(({ width }, cx) => {
             const px = width / settings().zoom;
             if (this.toolWidths[toolsMode] === px) return;

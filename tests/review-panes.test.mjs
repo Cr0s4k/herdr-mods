@@ -316,6 +316,26 @@ test("with Home switched off its tab closes wherever the space has another tab",
   assert.deepEqual(world.calls, [], "a space's last tab stays: closing it would close the space");
 });
 
+test("the tab bar's tools drop their labels before any tab scrolls out of view, and keep them dropped", () => {
+  const tabs = setupTabs();
+  let root = tabs.render(cx);
+  find(root, "tab-tools").handlers.size_change({ width: 700 }, cx);
+  root.handlers.size_change({ width: 1100 }, cx);
+  root = tabs.render(cx);
+  assert.match(text(find(root, "panel-files")), /Files/);
+  assert.equal(find(root, "tab-tools").styles.ml[0], 10, "the tools keep a gap from the new tab button");
+  const slots = tabs.shown.map(tab => find(root, `tab-slot-${tab.id}`));
+  assert.ok(slots.length > 0);
+  slots.forEach(slot => slot.handlers.size_change({ width: 400 / slots.length }, cx));
+  root = tabs.render(cx);
+  assert.equal(text(find(root, "panel-files")).trim(), "", "400 of tabs and 700 of labels don't fit 1100");
+  root = tabs.render(cx);
+  assert.equal(text(find(root, "panel-files")).trim(), "", "the labels stay away once the tabs fit without them");
+  slots.forEach(slot => slot.handlers.size_change({ width: 200 / slots.length }, cx));
+  root = tabs.render(cx);
+  assert.match(text(find(root, "panel-files")), /Files/);
+});
+
 test("the tab bar's tools drop their labels, then hide, when the active tab would get less than 110", () => {
   const tabs = setupTabs();
   let root = tabs.render(cx);
