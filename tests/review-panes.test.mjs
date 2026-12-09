@@ -109,9 +109,10 @@ function element() {
   return el;
 }
 Object.assign(globalThis.__reviewNative, {
-  View: class {}, div: element, svg: element, image: element, h_flex: element, ReviewPanes,
+  View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element, ReviewPanes,
   Button: { new: id => element().id(id) },
-  ScrollHandle: { new: () => ({ scroll_to_item() {} }) }, Scrollbar: { horizontal: () => element() },
+  ScrollHandle: { new: () => ({ scroll_to_item() {}, offset: () => ({ x: 0 }), viewport_size: () => ({ width: 0 }) }) },
+  props: () => ({}), closeOverlay() {}, PathBuilder: { fill: element }, Background: { linear_gradient: () => "" },
   GitHubRepo: class { constructor() { this.opening = false; } }, repositoryContext: () => ({ cwd: null }),
   shared: key => preferences.get(key),
   layout: () => world.layout, layoutOptions: () => world.layoutOptions ?? {},
@@ -132,7 +133,7 @@ source = (await readFile(new URL("../mods/tabs-show/sidebar.js", import.meta.url
 source = "const { layout, layoutOptions, run, setShared, shared, window } = globalThis.__reviewNative;\n" + source;
 Object.assign(globalThis.__reviewNative, await import("data:text/javascript," + encodeURIComponent(source)));
 source = (await readFile(new URL("../mods/tabs-show/main.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "");
-source = "const { View, div, svg, image, h_flex, Button, Scrollbar, ScrollHandle, spaces, panes, focused, run, theme, window, shared, setShared, layout, settings, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
+source = "const { View, div, svg, image, h_flex, v_flex, Button, ScrollHandle, props, closeOverlay, PathBuilder, Background, spaces, panes, focused, run, theme, window, shared, setShared, layout, settings, SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar, ReviewPanes, GitHubRepo, repositoryContext, BriefTracker, LaunchTracker, PipelineTracker, WatchersTracker, WATCHERS, watching, PIPELINES, pipelineId, spaceKey, ACTIVITY, REPORTS, entriesFor, unreadFor, receipt, brighter, spin, watchMotion, checking, homeTabs, upkeep } = globalThis.__reviewNative;\n" + source;
 const { default: Tabs } = await import("data:text/javascript," + encodeURIComponent(source));
 function setupTabs() {
   setup();

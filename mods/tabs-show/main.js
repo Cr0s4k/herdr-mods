@@ -312,9 +312,9 @@ export default class Tabs extends View {
   }
 
   render(cx) {
-    this.brief.observe();
     const t = theme();
     if (this.menu) return this.renderMenu(t);
+    this.brief.observe();
     const all = spaces();
     const allPanes = panes();
     this.keepHomes(all, allPanes);
